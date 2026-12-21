@@ -1,38 +1,76 @@
-# Meu Financeiro 2.2
+# Meu Financeiro — 3.1 (Autenticação)
 
-## Como usar
-- Computador: extraia o ZIP inteiro e abra `index.html`.
-- Android: abrir por `content://` depende do app usado; alguns bloqueiam JavaScript ou não guardam os dados.
-- Celular / instalar como app: publique a pasta em uma hospedagem estática gratuita com HTTPS e use "Adicionar à tela inicial".
-- Transferências: **Novo lançamento > Transferência** (exige duas contas).
-- Subcategorias: **Categorias > + Sub**.
-- Relatórios: escolha o período; toque em categorias, subcategorias, lançamentos, barras e pontos.
-- Faça backups com frequência. Os dados ficam só no navegador usado; para levar a outro aparelho, exporte e importe o backup.
+Aplicativo pessoal de controle financeiro, com as funcionalidades da versão
+2.2 e autenticação por e-mail/senha no Supabase. Esta versão **não sincroniza
+os lançamentos com a nuvem**.
 
-## Estrutura técnica (HTML, CSS e JavaScript, sem bibliotecas)
-- `index.html`: arquivo gerado (não edite). Fontes em `src/`; após alterar, rode `python3 build.py`.
-- `src/index.html`: telas. `src/css/styles.css`: visual.
-- `src/js/core.js`: regras e dados. `src/js/reports.js`: aba Relatórios. `src/js/ui.js`: tela e eventos.
-- `sw.js`: uso offline (ao alterar arquivos, mude o nome do cache).
-- `tests/core.test.js`: `node tests/core.test.js`.
+## Antes de atualizar
 
-Dados em `localStorage`, chave `meuFinanceiro_v2`, e no backup:
-`{version:2, accounts:[{id,name,opening}], categories:[{id,name,type,icon,parentId}], transactions:[{id,type,cents,date,description,notes,accountId,categoryId|toAccountId}]}`
-Valores em centavos; `type` é `income`, `expense` ou `transfer`; saldos são sempre calculados, nunca gravados.
+Na versão anterior em cada dispositivo, abra a Visão geral e exporte um backup
+JSON dos dados que desejar conservar. Guarde-o em local seguro (não envie ao
+GitHub). O armazenamento antigo `meuFinanceiro_v2` não é apagado nem importado
+automaticamente. Dados associados a um usuário são armazenados sob uma chave
+local exclusiva `meuFinanceiro_v2_user_<id-do-usuário>`.
 
-## Limitações conhecidas
-- Backups e dados da v1 não são importados (começa do zero).
-- Contas não podem ser editadas nem excluídas (como na v1).
-- Em categorias existentes só o nome pode ser alterado; categorias em uso não podem ser excluídas.
-- Sem sincronização entre aparelhos. O backup não é criptografado.
-- Alguns navegadores de computador mostram o seletor de mês como campo de texto (AAAA-MM).
+## Publicação no GitHub Pages
 
-## Alterações técnicas da 2.2
-`core.js` ganhou `totalAt`, `tree` e `buckets`; `reports.js` desenha os gráficos em SVG/CSS, sem bibliotecas. Nada novo é gravado: a estrutura de dados e o backup continuam na versão 2.
+1. Extraia o ZIP.
+2. Envie os arquivos e pastas contidos nele para a raiz do repositório
+   meu-financeiro; substitua os existentes. Não envie credenciais privadas
+   nem backups.
+3. Registre um commit "Versão 3.1 - Autenticação Supabase".
+4. Aguarde o deploy do GitHub Pages e acesse
+   https://monego1.github.io/meu-financeiro/.
+5. Conectado à internet, recarregue a página (inclusive o PWA no celular).
+6. Entre com o e-mail e a senha do usuário criado por você no Supabase.
+7. Para recuperar registros anteriores, importe seu backup manualmente.
 
-Limitações dos relatórios: períodos de até 10 anos; "Este mês" e "Este ano" incluem lançamentos com data futura dentro do período; a linha do saldo é diária até 62 dias e mensal acima disso; o saldo inicial das contas vale para qualquer data.
+O index.html distribuído contém CSS, JavaScript e cliente Supabase locais,
+sem CDN. A autenticação necessita de internet e o site deve ser aberto por
+HTTPS (ou HTTP em servidor local de desenvolvimento). Abrir pelo gerenciador
+de arquivos não é mais o fluxo suportado para autenticação.
 
-## Testes da 2.2
-Executados em Chromium (360 px, `file://`, sem internet): cinco abas sem rolagem lateral, cadastro, edição e exclusão, transferências, saldos, expansão dos três níveis, edição pelo relatório, filtros, período vazio, barras, saldo, importação de backup da 2.0.1, exportar/reimportar e persistência. Regras testadas em `tests/core.test.js`.
+## Autenticação e dados
 
-Validar manualmente: Android real (`content://`), outros navegadores, backup gerado pela sua 2.1, instalação PWA e service worker em hospedagem.
+- A URL do projeto e a chave publishable estão configuradas em src/js/auth.js.
+  São dados destinados ao cliente; nunca substitua a chave pública por uma
+  chave secret/service_role, e nunca coloque a senha do banco de dados no código.
+- Supabase Auth valida o e-mail e senha. A sessão é persistida pelo SDK.
+  A sessão restaurada é validada com o servidor antes de mostrar os dados.
+- O botão Sair limpa a interface e encerra a sessão neste dispositivo.
+- A autenticação não criptografa os dados locais: quem tiver acesso aos
+  arquivos ou ao armazenamento do navegador poderá lê-los.
+- As receitas/despesas/transferências, contas, categorias e relatórios
+  permanecem locais. O banco de dados remoto ainda não recebe registros.
+- Não há cadastro público nem recuperação de senha pela interface nesta versão.
+  O administrador cria/gerencia usuários no painel Supabase.
+- A sincronização, importação remota, controle de conflitos, políticas do banco
+  e funcionamento offline após reabertura serão validados em versões futuras.
+- Backups JSON preservam a estrutura de dados da versão 2.2, sem sessão de login.
+
+## Código-fonte
+
+- src/index.html: estrutura do aplicativo.
+- src/css/styles.css: estilos responsivos.
+- src/js/core.js: regras e cálculos financeiros.
+- src/js/ui.js: interface, eventos e armazenamento local por usuário.
+- src/js/reports.js: relatórios e gráficos.
+- src/js/auth.js: integração com Supabase Auth.
+- src/vendor: SDK Supabase JS 2.121.0, obtido do pacote npm oficial, e licença.
+- build.py: gera index.html autossuficiente. Após alterar src, execute
+  `python3 build.py` antes de publicar.
+- sw.js: cache PWA atualizado para mf-v3.1.
+
+## Testes
+
+`node tests/core.test.js`: regras financeiras e relatórios.
+
+`node tests/auth.browser.test.cjs`: teste de interface com Chromium e
+Playwright (instalados separadamente). Configure CHROMIUM_PATH se necessário.
+Usa endpoints Supabase simulados, e não acessa o projeto nem contas reais.
+
+Testes em ambiente local: autenticação simulada, senha inválida, persistência
+da sessão após recarga, novo lançamento, relatórios, backup, logout,
+isolamento local entre duas contas e preservação da chave de dados antiga.
+Login real e comportamento no Android/PWA precisam ser validados no site
+publicado. Enquanto isso, utilize somente lançamentos fictícios.

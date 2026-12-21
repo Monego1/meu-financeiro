@@ -14,3 +14,12 @@
 - Edição de lançamentos; formulários no lugar das caixas de pergunta; cartão de saldo total.
 - Valores em centavos, data local correta, backup versão 2 validado.
 - Código separado em arquivos; cache offline renovado.
+
+## 3.1 — Autenticação
+- Tela de login por e-mail e senha, sessão persistente e logout local.
+- Validação online da sessão antes de carregar o painel.
+- Armazenamento financeiro local separado pelo identificador autenticado.
+- Preservação dos dados anteriores sem atribuição automática.
+- SDK oficial Supabase JS incorporado, sem CDN; cache PWA atualizado.
+- Testes de autenticação em navegador com API simulada.
+- Sincronização dos dados financeiros ainda não implementada.

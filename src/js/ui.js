@@ -1,12 +1,49 @@
 // Interface: renderização e eventos. Regras ficam em core.js.
-const KEY = 'meuFinanceiro_v2', $ = id => document.getElementById(id);
+const LEGACY_KEY = 'meuFinanceiro_v2', $ = id => document.getElementById(id);
+let KEY = null, localGeneration = 0;
 const money = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const today = () => new Date().toLocaleDateString('sv-SE'); // data local AAAA-MM-DD
 const brDate = s => s.split('-').reverse().join('/');
-let data;
-try { const s = localStorage.getItem(KEY); data = s ? Core.parseBackup(s) : Core.seed(); }
-catch (e) { alert('Não foi possível ler os dados salvos. Uma cópia foi preservada no navegador.'); try { localStorage.setItem(KEY + '_erro', localStorage.getItem(KEY)); } catch (_) {} data = Core.seed(); }
+let data = null;
+
+// Dados locais separados por identidade autenticada. A chave antiga não é alterada.
+function activateLocalData(userId) {
+  ++localGeneration;
+  KEY = LEGACY_KEY + '_user_' + userId;
+  try {
+    const s = localStorage.getItem(KEY);
+    data = s ? Core.parseBackup(s) : Core.seed();
+  } catch (e) {
+    alert('Não foi possível ler os dados salvos. Uma cópia foi preservada quando possível.');
+    try { localStorage.setItem(KEY + '_erro', localStorage.getItem(KEY)); } catch (_) {}
+    data = Core.seed();
+  }
+  $('month').value = today().slice(0, 7);
+  $('search').value = '';
+  $('filter').value = 'all';
+  $('period').value = '0';
+  $('from').value = $('to').value = '';
+  resetReportState();
+  actions.view('home');
+  commit();
+}
+
+function deactivateLocalData() {
+  ++localGeneration;
+  KEY = null;
+  data = null;
+  txDraft = null;
+  onSave = null;
+  close();
+  $('fields').replaceChildren();
+  $('mtitle').textContent = '';
+  $('file').value = '';
+  for (const id of ['total','income','expense','balance','recent','summary','all','accountList','categoryList','report']) {
+    $(id).replaceChildren();
+  }
+  resetReportState();
+}
 
 const cat = id => data.categories.find(c => c.id === id);
 const acc = id => data.accounts.find(a => a.id === id)?.name;
@@ -26,6 +63,7 @@ function summary(txs) {
 }
 const pct = n => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
 function render() {
+  if (!data) return;
   const month = $('month').value, txs = data.transactions.filter(t => !month || t.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date));
   const sum = type => txs.filter(t => t.type === type).reduce((s, t) => s + t.cents, 0);
   const inc = sum('income'), out = sum('expense');
@@ -42,6 +80,7 @@ function render() {
   window.renderReports?.();
 }
 function commit() {
+  if (!KEY || !data) return;
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { alert('Não foi possível salvar. Exporte um backup agora.'); }
   render();
 }
@@ -90,7 +129,7 @@ const actions = {
   newCat: () => catForm(), addSub: id => catForm(null, id), editCat: id => catForm(cat(id)),
   delCat: id => { if (confirm('Excluir esta categoria?')) try { Core.removeCategory(data, id); commit(); } catch (e) { alert(e.message); } },
   view: v => {
-    for (const s of document.querySelectorAll('section')) s.hidden = s.id !== v;
+    for (const s of document.querySelectorAll('#financeApp main section')) s.hidden = s.id !== v;
     document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.id === v));
     $('month').hidden = v === 'reports';
     $('title').textContent = document.querySelector(`.nav [data-id="${v}"]`).dataset.title;
@@ -102,19 +141,20 @@ const actions = {
   },
   import: () => $('file').click()
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) actions[el.dataset.act]?.(el.dataset.id, el); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && data && KEY) actions[el.dataset.act]?.(el.dataset.id, el); });
 $('form').onsubmit = e => {
   e.preventDefault();
+  if (!data || !KEY || !onSave) return;
   try { onSave(Object.fromEntries(new FormData(e.target))); close(); commit(); } catch (x) { alert(x.message); }
 };
 $('file').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { const d = Core.parseBackup(await f.text()); if (confirm('Substituir os dados atuais pelo backup?')) { data = d; commit(); alert('Backup restaurado.'); } }
+  const f = e.target.files[0]; if (!f || !KEY || !data) return;
+  const generation = localGeneration;
+  try { const d = Core.parseBackup(await f.text()); if (generation !== localGeneration || !KEY || !data) return; if (confirm('Substituir os dados atuais pelo backup?')) { data = d; commit(); alert('Backup restaurado.'); } }
   catch (x) { alert(x.message); }
   e.target.value = '';
 };
 $('month').value = today().slice(0, 7);
 $('month').onchange = render;
 $('search').oninput = $('filter').onchange = render;
-render();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -59,7 +59,9 @@ function balance(from, to) {
   return panel('Saldo acumulado das contas', `<svg class="linechart" viewBox="0 0 300 110" role="img" aria-label="Evolução do saldo"><polyline points="${pts.map((p, i) => x(i) + ',' + y(p)).join(' ')}"/>${pts.map((p, i) =>
     `<circle cx="${x(i)}" cy="${y(p)}" r="${p === sel ? 4 : 1.8}"/><rect data-act="point" data-id="${i}" x="${x(i) - step / 2}" y="0" width="${step}" height="110"/>`).join('')}</svg><p class="tip">${sel.label}: <b>${money(sel.v)}</b></p><p class="sub">Início: ${money(pts[0].v)}. Toque no gráfico para ver cada ponto.</p>`);
 }
+function resetReportState() { opened.clear(); daily = true; barSel = pointSel = null; }
 function renderReports() {
+  if (!data) return;
   const [from, to] = period();
   $('custom').hidden = $('period').value !== 'custom';
   const valid = from && to && from <= to && from >= '1970' && to <= '2100' && (new Date(to) - new Date(from)) / 864e5 <= 3660;
@@ -80,4 +82,3 @@ $('period').onchange = $('from').onchange = $('to').onchange = () => {
   if ($('period').value === 'custom' && !$('from').value) { [$('from').value, $('to').value] = [today().slice(0, 8) + '01', today()]; }
   barSel = pointSel = null; renderReports();
 };
-renderReports();

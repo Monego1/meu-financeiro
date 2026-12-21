@@ -80,3 +80,25 @@ button{cursor:pointer;font:inherit}button:focus-visible,input:focus-visible,sele
 .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(32px,1fr));gap:4px}.cols button{border:0;background:none;padding:0}.cols span{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:110px;border-bottom:1px solid var(--line)}.cols i{width:40%}.cols small{font-size:10px}
 .linechart{display:block;width:100%;margin-top:12px;overflow:visible}.linechart polyline{fill:none;stroke:var(--g);stroke-width:2}.linechart circle{fill:var(--g)}.linechart rect{fill:transparent;cursor:pointer}
 @media(max-width:800px){.nav{flex-wrap:wrap}}
+
+/* Autenticação — mantém a identidade verde da interface financeira. */
+[hidden]{display:none!important}
+.login-screen{min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 15% 10%,#e0eee7 0,transparent 60%),var(--bg)}
+.login-card{width:min(100%,420px);padding:36px 30px;border:1px solid var(--line);border-radius:20px;background:white;box-shadow:0 18px 60px #173f3510}
+.login-brand{display:flex;align-items:center;font-weight:800;font-size:21px;letter-spacing:-.5px;margin-bottom:30px}
+.login-brand>span:last-child{color:#397b61}
+.login-mark{display:grid;place-items:center;margin-right:10px;border-radius:12px;background:var(--g);color:#fff;width:40px;height:40px;font-size:23px}
+.login-card h1{font-size:26px;letter-spacing:-.6px;margin-bottom:4px}
+.login-intro{margin:0 0 24px;color:var(--muted)}
+.login-card .field{margin:16px 0}
+.login-card input{min-height:46px;font-size:16px}
+.login-submit{display:block;width:100%;min-height:46px;margin-top:18px}
+.login-status{margin:15px 0 0;font-size:13px;color:#52665d;min-height:1.5em;overflow-wrap:anywhere}
+.login-status.error{color:var(--red)}
+.login-footer{color:var(--muted);text-align:center;font-size:12px;margin:24px 0 0}
+button:disabled{cursor:not-allowed;opacity:.65}
+.side{display:flex;flex-direction:column}
+.session-info{display:flex;flex-direction:column;gap:9px;margin-top:auto;padding-top:22px}
+.session-info small{color:#d6e4dd;overflow-wrap:anywhere}
+.session-info button{width:100%}
+@media(max-width:800px){.side{display:block}.session-info{flex-direction:row;align-items:center;justify-content:space-between;padding-top:10px}.session-info button{width:auto}.login-card{padding:28px 22px}}
