@@ -1,24 +1,39 @@
 // Interface: renderização e eventos. Regras ficam em core.js.
-const LEGACY_KEY = 'meuFinanceiro_v2', $ = id => document.getElementById(id);
-let KEY = null, localGeneration = 0;
+const $ = id => document.getElementById(id);
+let cloudContext = null, cloudRevision = null, confirmedData = null;
+let cloudReady = false, cloudBusy = false, localGeneration = 0;
 const money = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const today = () => new Date().toLocaleDateString('sv-SE'); // data local AAAA-MM-DD
 const brDate = s => s.split('-').reverse().join('/');
 let data = null;
 
-// Dados locais separados por identidade autenticada. A chave antiga não é alterada.
-function activateLocalData(userId) {
+// Dados financeiros somente em memória; a persistência é feita no Supabase.
+const clone = d => JSON.parse(JSON.stringify(d));
+function syncStatus(text, error = false) {
+  $('syncStatus').textContent = text;
+  $('syncStatus').classList.toggle('error',error);
+}
+function setCloudBusy(value) {
+  cloudBusy = value;
+  $('financeApp').inert = value || $('financeApp').hidden;
+  $('financeApp').setAttribute('aria-busy',String(value));
+  $('cloudRefresh').disabled = value;
+}
+function applySnapshot(snapshot) {
+  cloudRevision = snapshot.revision;
+  confirmedData = clone(snapshot.data);
+  data = clone(snapshot.data);
+  cloudReady = true;
+  render();
+  syncStatus('Dados atualizados na nuvem');
+}
+function activateCloudData(context,snapshot) {
   ++localGeneration;
-  KEY = LEGACY_KEY + '_user_' + userId;
-  try {
-    const s = localStorage.getItem(KEY);
-    data = s ? Core.parseBackup(s) : Core.seed();
-  } catch (e) {
-    alert('Não foi possível ler os dados salvos. Uma cópia foi preservada quando possível.');
-    try { localStorage.setItem(KEY + '_erro', localStorage.getItem(KEY)); } catch (_) {}
-    data = Core.seed();
-  }
+  cloudContext = context;
+  cloudBusy = false;
+  $('cloudRefresh').disabled = false;
+  $('financeApp').setAttribute('aria-busy','false');
   $('month').value = today().slice(0, 7);
   $('search').value = '';
   $('filter').value = 'all';
@@ -26,12 +41,16 @@ function activateLocalData(userId) {
   $('from').value = $('to').value = '';
   resetReportState();
   actions.view('home');
-  commit();
+  applySnapshot(snapshot);
 }
 
 function deactivateLocalData() {
   ++localGeneration;
-  KEY = null;
+  cloudContext = null;
+  cloudRevision = null;
+  confirmedData = null;
+  cloudReady = false;
+  cloudBusy = false;
   data = null;
   txDraft = null;
   onSave = null;
@@ -42,6 +61,7 @@ function deactivateLocalData() {
   for (const id of ['total','income','expense','balance','recent','summary','all','accountList','categoryList','report']) {
     $(id).replaceChildren();
   }
+  syncStatus('Conectando à nuvem…');
   resetReportState();
 }
 
@@ -79,11 +99,52 @@ function render() {
       (c.parentId ? '' : btn('addSub', c.id, '+ Sub', 'Nova subcategoria')) + btn('editCat', c.id, '✎', 'Editar') + btn('delCat', c.id, '×', 'Excluir'))}</div>`).join('')).join('')).join('');
   window.renderReports?.();
 }
-function commit() {
-  if (!KEY || !data) return;
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { alert('Não foi possível salvar. Exporte um backup agora.'); }
-  render();
+function writable() {
+  if (!data || !cloudContext || cloudBusy) return false;
+  if (!cloudReady) { alert('Atualize os dados antes de realizar outra alteração.'); return false; }
+  if (navigator.onLine === false) { alert('Sem internet. Nesta versão, é preciso estar conectado para salvar.'); return false; }
+  return true;
 }
+async function commit() {
+  if (!cloudContext || !data || cloudBusy) return;
+  if (!writable()) { data = clone(confirmedData); render(); return; }
+  const generation = localGeneration, context = cloudContext;
+  const payload = clone(data), revision = cloudRevision;
+  setCloudBusy(true);
+  syncStatus('Salvando na nuvem…');
+  try {
+    const next = await FinanceCloud.save(context,revision,payload);
+    if (generation !== localGeneration) return;
+    applySnapshot({revision:next,data:payload});
+  } catch(error) {
+    if (generation !== localGeneration) return;
+    data = clone(confirmedData);
+    cloudReady = false;
+    render();
+    syncStatus(error.financeMessage || 'Gravação não confirmada. Atualize os dados antes de continuar.',true);
+    alert(error.financeMessage || 'Não foi possível confirmar a gravação. Atualize os dados antes de tentar novamente.');
+  } finally {
+    if (generation === localGeneration) setCloudBusy(false);
+  }
+}
+async function refreshCloud() {
+  if (!cloudContext || cloudBusy) return;
+  const generation = localGeneration, context = cloudContext;
+  setCloudBusy(true);
+  syncStatus('Atualizando dados…');
+  try {
+    const snapshot = await FinanceCloud.load(context);
+    if (generation !== localGeneration) return;
+    applySnapshot(snapshot);
+  } catch(error) {
+    if (generation !== localGeneration) return;
+    cloudReady = false;
+    syncStatus('Não foi possível atualizar. Os valores exibidos são da última consulta confirmada.',true);
+  } finally {
+    if (generation === localGeneration) setCloudBusy(false);
+  }
+}
+$('cloudRefresh').addEventListener('click',refreshCloud);
 
 // Formulário único em janela, usado por lançamentos, contas e categorias.
 let onSave;
@@ -141,16 +202,22 @@ const actions = {
   },
   import: () => $('file').click()
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && data && KEY) actions[el.dataset.act]?.(el.dataset.id, el); });
+const mutations = new Set(['new','type','editTx','delTx','newAccount','newCat','addSub','editCat','delCat','import']);
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || !data || !cloudContext || cloudBusy) return;
+  if (mutations.has(el.dataset.act) && !writable()) return;
+  actions[el.dataset.act]?.(el.dataset.id, el);
+});
 $('form').onsubmit = e => {
   e.preventDefault();
-  if (!data || !KEY || !onSave) return;
+  if (!onSave || !writable()) return;
   try { onSave(Object.fromEntries(new FormData(e.target))); close(); commit(); } catch (x) { alert(x.message); }
 };
 $('file').onchange = async e => {
-  const f = e.target.files[0]; if (!f || !KEY || !data) return;
+  const f = e.target.files[0]; if (!f || !writable()) { e.target.value = ''; return; }
   const generation = localGeneration;
-  try { const d = Core.parseBackup(await f.text()); if (generation !== localGeneration || !KEY || !data) return; if (confirm('Substituir os dados atuais pelo backup?')) { data = d; commit(); alert('Backup restaurado.'); } }
+  try { const d = Core.parseBackup(await f.text()); if (generation !== localGeneration || !cloudContext || !writable()) return; if (confirm('Substituir TODOS os dados na nuvem deste espaço pelo backup? Isso também afeta seus outros dispositivos.')) { data = d; await commit(); } }
   catch (x) { alert(x.message); }
   e.target.value = '';
 };

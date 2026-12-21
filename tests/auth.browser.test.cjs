@@ -5,6 +5,7 @@ const { createServer } = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const Core = require('../src/js/core');
 
 const root = path.resolve(__dirname, '..');
 const ids = {
@@ -28,7 +29,12 @@ const server = createServer((req, res) => {
   try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     let apiCalls = [];
-    await ctx.route('https://sqryqgdplpdtezxlbfhb.supabase.co/**', async route => {
+    const records = Object.fromEntries(Object.keys(ids).map((email,i)=>[email,{
+      workspace:'00000000-0000-4000-8000-00000000000'+(i+1), revision:0,
+      data:{version:2,accounts:[],categories:[],transactions:[]}
+    }]));
+    let failNextSave = false;
+    const mock = async route => {
       const req = route.request(), url = new URL(req.url());
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -43,8 +49,25 @@ const server = createServer((req, res) => {
         return respond(user(emailFromToken(req.headers().authorization)));
       }
       if (url.pathname === '/auth/v1/logout') return route.fulfill({status:204,headers:cors});
+      if (url.pathname.startsWith('/rest/v1/')) {
+        const email=emailFromToken(req.headers().authorization);
+        const record=records[email];
+        if (!record) return respond({code:'42501',message:'FINANCE_FORBIDDEN'},403);
+        if (url.pathname==='/rest/v1/workspaces') return respond([{id:record.workspace,name:'Meu Financeiro'}]);
+        const body=req.postDataJSON();
+        if (body.p_workspace_id !== record.workspace) return respond({code:'42501',message:'FINANCE_FORBIDDEN'},403);
+        if (url.pathname==='/rest/v1/rpc/finance_load') return respond({revision:record.revision,data:record.data});
+        if (url.pathname==='/rest/v1/rpc/finance_save') {
+          if (failNextSave) {failNextSave=false; return respond({code:'XX000',message:'Mock failure'},500);}
+          if (body.p_expected_revision!==record.revision) return respond({code:'40001',message:'FINANCE_CONFLICT'},409);
+          Core.parseBackup(JSON.stringify(body.p_data));
+          record.data=JSON.parse(JSON.stringify(body.p_data)); record.revision++;
+          return respond(record.revision);
+        }
+      }
       return respond({ message:'Unexpected request' }, 404);
-    });
+    };
+    await ctx.route('https://sqryqgdplpdtezxlbfhb.supabase.co/**', mock);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', err => errors.push(err.message));
     const origin = 'http://127.0.0.1:' + server.address().port + '/';
@@ -79,7 +102,7 @@ const server = createServer((req, res) => {
     await page.locator('#file').setInputFiles({name:'test.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(backup))});
     await page.waitForFunction(() => document.getElementById('file').value === '');
     page.off('dialog',accept);
-    assert.deepEqual(dialogs,['confirm','alert']);
+    assert.deepEqual(dialogs,['confirm']);
     await page.locator('.nav [data-id="reports"]').click();
     await page.locator('#report').getByText('Despesas por categoria',{exact:true}).waitFor();
     await page.reload();
@@ -98,17 +121,51 @@ const server = createServer((req, res) => {
     await login('rafa@example.test','password-test');
     await page.locator('#financeApp').waitFor({state:'visible'});
     await page.getByText('Mercado Rafael',{exact:true}).first().waitFor({state:'visible'});
-    const saved = await page.evaluate(() => ({
-      legacy:localStorage.getItem('meuFinanceiro_v2'),
-      r:JSON.parse(localStorage.getItem('meuFinanceiro_v2_user_11111111-1111-4111-8111-111111111111')),
-      p:JSON.parse(localStorage.getItem('meuFinanceiro_v2_user_22222222-2222-4222-8222-222222222222'))
-    }));
-    assert.equal(saved.legacy,'legacy-untouched');
-    assert.equal(saved.r.transactions.length,1);
-    assert.equal(saved.p.transactions.length,0);
-    assert(apiCalls.every(s=>s.startsWith('/auth/v1/')));
+    assert.equal(await page.evaluate(()=>localStorage.getItem('meuFinanceiro_v2')),'legacy-untouched');
+    assert.equal(records['rafa@example.test'].data.transactions.length,1);
+    assert.equal(records['paula@example.test'].data.transactions.length,0);
+    const second = await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'});
+    await second.route('https://sqryqgdplpdtezxlbfhb.supabase.co/**',mock);
+    const desktop=await second.newPage();
+    desktop.on('pageerror',err=>errors.push(err.message));
+    await desktop.goto(origin);
+    await desktop.waitForFunction(()=>!document.getElementById('loginSubmit').disabled);
+    await desktop.locator('#loginEmail').fill('rafa@example.test');
+    await desktop.locator('#loginPassword').fill('password-test');
+    await desktop.locator('#loginSubmit').click();
+    await desktop.locator('#financeApp').waitFor({state:'visible'});
+    await desktop.getByText('Mercado Rafael',{exact:true}).first().waitFor({state:'visible'});
+    async function newExpense(p,desc,value) {
+      await p.locator('[data-act="new"]').first().click();
+      await p.locator('#cents').fill(value);
+      await p.locator('#description').fill(desc);
+      await p.locator('#form button.primary').click();
+    }
+    // Desktop grava. Celular está propositalmente numa revisão anterior.
+    await newExpense(desktop,'Compra no computador','18.90');
+    await desktop.getByText('Compra no computador',{exact:true}).first().waitFor({state:'visible'});
+    page.once('dialog',d=>d.accept());
+    await newExpense(page,'Conflito não gravado','2.00');
+    await page.locator('#syncStatus').getByText('Os dados foram alterados em outro dispositivo.',{exact:false}).waitFor();
+    assert.equal(records['rafa@example.test'].data.transactions.length,2);
+    await page.locator('#cloudRefresh').click();
+    await page.getByText('Compra no computador',{exact:true}).first().waitFor({state:'visible'});
+    await newExpense(page,'Compra no celular','9.99');
+    await page.getByText('Compra no celular',{exact:true}).first().waitFor({state:'visible'});
+    await desktop.locator('#cloudRefresh').click();
+    await desktop.getByText('Compra no celular',{exact:true}).first().waitFor({state:'visible'});
+    // Erro remoto: a interface não confirma lançamento inexistente.
+    failNextSave=true;
+    page.once('dialog',d=>d.accept());
+    await newExpense(page,'Falha sem salvar','11');
+    await page.locator('#syncStatus').getByText('Não foi possível confirmar',{exact:false}).waitFor();
+    assert.equal(await page.getByText('Falha sem salvar',{exact:true}).count(),0);
+    await page.locator('#cloudRefresh').click();
+    await page.locator('#syncStatus').getByText('Dados atualizados na nuvem').waitFor();
+    assert.equal(records['rafa@example.test'].data.transactions.length,3);
+    await second.close();
     assert.deepEqual(errors,[]);
-    console.log('Autenticação simulada: erro, login, lançamento, relatório, sessão persistente, logout e isolamento entre dois usuários OK.');
+    console.log('API simulada: login, backup, relatórios, isolamento entre usuários, dois dispositivos, conflito, erro e recarga OK.');
     await page.screenshot({path:'/tmp/meu-financeiro-app.png'});
     await page.setViewportSize({width:1280,height:800});
     assert(await page.locator('#financeApp').isVisible());

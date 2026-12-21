@@ -106,6 +106,10 @@ button:disabled{cursor:not-allowed;opacity:.65}
 .session-info small{color:#d6e4dd;overflow-wrap:anywhere}
 .session-info button{width:100%}
 @media(max-width:800px){.side{display:block}.session-info{flex-direction:row;align-items:center;justify-content:space-between;padding-top:10px}.session-info button{width:auto}.login-card{padding:28px 22px}}
+.syncbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#e8f1ec;border:1px solid #d8e6dd;border-radius:11px;padding:10px 13px;margin-bottom:18px;color:#275b46;font-size:13px;font-weight:600}
+.syncbar .error{color:var(--red)}
+.syncbar button{flex-shrink:0;background:white}
+@media(max-width:470px){.syncbar{flex-wrap:wrap}.syncbar button{width:100%}}
 </style><title>Meu Financeiro</title></head>
 <body>
 <div id="loginScreen" class="login-screen">
@@ -120,13 +124,14 @@ button:disabled{cursor:not-allowed;opacity:.65}
     </form>
     <p id="loginStatus" class="login-status" role="status" aria-live="polite">Verificando sua sessão…</p>
     <button type="button" id="authRetry" class="secondary login-submit" hidden>Tentar novamente</button>
-    <p class="login-footer">Meu Financeiro 3.1</p>
+    <p class="login-footer">Meu Financeiro 3.2</p>
   </div>
 </div>
 <div class="app" id="financeApp" hidden inert>
 <aside class="side"><div class="brand">meu<span>financeiro</span></div><nav class="nav"><button data-act="view" data-id="home" data-title="Visão geral" class=active>◫ Visão geral</button><button data-act="view" data-id="transactions" data-title="Lançamentos">⇄ Lançamentos</button><button data-act="view" data-id="accounts" data-title="Contas">▣ Contas</button><button data-act="view" data-id="categories" data-title="Categorias">☷ Categorias</button><button data-act="view" data-id="reports" data-title="Relatórios">◔ Relatórios</button></nav><div class="session-info"><small id="userEmail"></small><button type="button" id="logout" class="secondary">Sair</button></div></aside>
 <main>
 <header class="top"><h1 id="title">Visão geral</h1><input id="month" class="month" type="month" aria-label="Mês"></header>
+<div class="syncbar"><span id="syncStatus" role="status" aria-live="polite">Conectando à nuvem…</span><button id="cloudRefresh" type="button" class="secondary">Atualizar dados</button></div>
 <section id="home">
 <div class="cards"><div class="card"><small>Saldo total das contas</small><div class="amount " id="total"></div></div><div class="card"><small>Receitas do mês</small><div class="amount green" id="income"></div></div><div class="card"><small>Despesas do mês</small><div class="amount red" id="expense"></div></div><div class="card"><small>Resultado do mês</small><div class="amount " id="balance"></div></div></div>
 <p><button class="primary" data-act="new">+ Novo lançamento</button></p>
@@ -138,7 +143,7 @@ button:disabled{cursor:not-allowed;opacity:.65}
 <section id="transactions" hidden><div class="panel"><div class="head"><h2>Histórico</h2><button class="primary" data-act="new">+ Novo lançamento</button></div><div class="toolbar"><input id="search" placeholder="Buscar descrição"><select id="filter"><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option><option value="transfer">Transferências</option></select></div><div id="all"></div></div></section>
 <section id="accounts" hidden><div class="panel"><div class="head"><h2>Minhas contas</h2><button class="primary" data-act="newAccount">+ Nova conta</button></div><div id="accountList"></div></div></section>
 <section id="categories" hidden><div class="panel"><div class="head"><h2>Categorias</h2><button class="primary" data-act="newCat">+ Nova categoria</button></div><div id="categoryList"></div></div></section>
-<footer>Meu Financeiro 3.1 · Lançamentos salvos neste dispositivo. Sincronização em breve.</footer>
+<footer>Meu Financeiro 3.2 · Lançamentos no Supabase · Atualize para consultar alterações de outro dispositivo.</footer>
 </main></div>
 <div class="modalback" id="back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle"></h2><form id="form"><div id="fields"></div><div class="actions"><button type="button" class="secondary" data-act="close">Cancelar</button><button class="primary">Salvar</button></div></form></div></div>
 <script>
@@ -284,27 +289,109 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 })(this);
 
 </script><script>
+// A nuvem é a fonte de verdade. Cada operação usa uma revisão esperada.
+const FinanceCloud = (() => {
+  const message = (text, original) => Object.assign(new Error(text), { financeMessage: text, original });
+  function rpcError(error) {
+    if (error?.code === '40001' || /FINANCE_CONFLICT/.test(error?.message || '')) {
+      return Object.assign(message('Os dados foram alterados em outro dispositivo. Atualize os dados e refaça a última alteração.', error), { conflict: true });
+    }
+    if (/PGRST202|PGRST204|42883/.test(error?.code || '')) {
+      return message('A atualização SQL 3.2 ainda não foi aplicada no Supabase. Execute o script e tente novamente.', error);
+    }
+    return message('Não foi possível confirmar a operação na nuvem. Verifique a conexão e use Atualizar dados antes de tentar novamente.', error);
+  }
+  function parse(snapshot) {
+    if (!snapshot || !Number.isSafeInteger(Number(snapshot.revision)) || snapshot.revision == null || Number(snapshot.revision) < 0) {
+      throw message('Não foi possível ler o espaço financeiro na nuvem.');
+    }
+    let data;
+    try { data = Core.parseBackup(JSON.stringify(snapshot.data)); }
+    catch (error) { throw message('O banco retornou dados incompatíveis. Nenhum registro foi modificado.', error); }
+    return { revision: Number(snapshot.revision), data };
+  }
+  async function load(context) {
+    const {data,error} = await context.client.rpc('finance_load',{p_workspace_id:context.workspaceId});
+    if (error) throw rpcError(error);
+    return parse(data);
+  }
+  async function save(context, revision, data) {
+    let payload;
+    try { payload = Core.parseBackup(JSON.stringify(data)); }
+    catch (error) { throw message('Os dados não passaram pela validação. Nenhum registro foi enviado.', error); }
+    const {data:result,error} = await context.client.rpc('finance_save',{
+      p_workspace_id:context.workspaceId,p_expected_revision:revision,p_data:payload
+    });
+    if (error) throw rpcError(error);
+    if (result == null || !Number.isSafeInteger(Number(result)) || Number(result) !== revision+1) {
+      throw message('A gravação não pôde ser confirmada. Atualize os dados antes de continuar.');
+    }
+    return Number(result);
+  }
+  async function open(client,userId,isCurrent=()=>true) {
+    const {data:workspace,error} = await client.from('workspaces').select('id,name').eq('owner_id',userId).maybeSingle();
+    if (error) throw rpcError(error);
+    if (!workspace) throw message('Este usuário ainda não possui um espaço financeiro. Crie-o no Supabase.');
+    const context={client,workspaceId:workspace.id,name:workspace.name,userId};
+    let snapshot=await load(context);
+    // Inicialização única: as categorias-padrão e uma conta vazia.
+    // Dados antigos do navegador nunca são enviados sem importação explícita.
+    if (snapshot.revision===0 && !snapshot.data.accounts.length &&
+        !snapshot.data.categories.length && !snapshot.data.transactions.length) {
+      if (!isCurrent()) throw message('A sessão foi encerrada.');
+      const seeded=Core.seed();
+      try {
+        const revision=await save(context,0,seeded);
+        snapshot={revision,data:seeded};
+      } catch(error) {
+        // Se outro dispositivo inicializou o espaço, carregar o vencedor.
+        if (!error.conflict) throw error;
+        snapshot=await load(context);
+      }
+    }
+    if (!snapshot.data.accounts.length) throw message('O espaço financeiro está sem contas. Revise a configuração.');
+    return {context,snapshot};
+  }
+  return {open,load,save};
+})();
+
+</script><script>
 // Interface: renderização e eventos. Regras ficam em core.js.
-const LEGACY_KEY = 'meuFinanceiro_v2', $ = id => document.getElementById(id);
-let KEY = null, localGeneration = 0;
+const $ = id => document.getElementById(id);
+let cloudContext = null, cloudRevision = null, confirmedData = null;
+let cloudReady = false, cloudBusy = false, localGeneration = 0;
 const money = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const today = () => new Date().toLocaleDateString('sv-SE'); // data local AAAA-MM-DD
 const brDate = s => s.split('-').reverse().join('/');
 let data = null;
 
-// Dados locais separados por identidade autenticada. A chave antiga não é alterada.
-function activateLocalData(userId) {
+// Dados financeiros somente em memória; a persistência é feita no Supabase.
+const clone = d => JSON.parse(JSON.stringify(d));
+function syncStatus(text, error = false) {
+  $('syncStatus').textContent = text;
+  $('syncStatus').classList.toggle('error',error);
+}
+function setCloudBusy(value) {
+  cloudBusy = value;
+  $('financeApp').inert = value || $('financeApp').hidden;
+  $('financeApp').setAttribute('aria-busy',String(value));
+  $('cloudRefresh').disabled = value;
+}
+function applySnapshot(snapshot) {
+  cloudRevision = snapshot.revision;
+  confirmedData = clone(snapshot.data);
+  data = clone(snapshot.data);
+  cloudReady = true;
+  render();
+  syncStatus('Dados atualizados na nuvem');
+}
+function activateCloudData(context,snapshot) {
   ++localGeneration;
-  KEY = LEGACY_KEY + '_user_' + userId;
-  try {
-    const s = localStorage.getItem(KEY);
-    data = s ? Core.parseBackup(s) : Core.seed();
-  } catch (e) {
-    alert('Não foi possível ler os dados salvos. Uma cópia foi preservada quando possível.');
-    try { localStorage.setItem(KEY + '_erro', localStorage.getItem(KEY)); } catch (_) {}
-    data = Core.seed();
-  }
+  cloudContext = context;
+  cloudBusy = false;
+  $('cloudRefresh').disabled = false;
+  $('financeApp').setAttribute('aria-busy','false');
   $('month').value = today().slice(0, 7);
   $('search').value = '';
   $('filter').value = 'all';
@@ -312,12 +399,16 @@ function activateLocalData(userId) {
   $('from').value = $('to').value = '';
   resetReportState();
   actions.view('home');
-  commit();
+  applySnapshot(snapshot);
 }
 
 function deactivateLocalData() {
   ++localGeneration;
-  KEY = null;
+  cloudContext = null;
+  cloudRevision = null;
+  confirmedData = null;
+  cloudReady = false;
+  cloudBusy = false;
   data = null;
   txDraft = null;
   onSave = null;
@@ -328,6 +419,7 @@ function deactivateLocalData() {
   for (const id of ['total','income','expense','balance','recent','summary','all','accountList','categoryList','report']) {
     $(id).replaceChildren();
   }
+  syncStatus('Conectando à nuvem…');
   resetReportState();
 }
 
@@ -365,11 +457,52 @@ function render() {
       (c.parentId ? '' : btn('addSub', c.id, '+ Sub', 'Nova subcategoria')) + btn('editCat', c.id, '✎', 'Editar') + btn('delCat', c.id, '×', 'Excluir'))}</div>`).join('')).join('')).join('');
   window.renderReports?.();
 }
-function commit() {
-  if (!KEY || !data) return;
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { alert('Não foi possível salvar. Exporte um backup agora.'); }
-  render();
+function writable() {
+  if (!data || !cloudContext || cloudBusy) return false;
+  if (!cloudReady) { alert('Atualize os dados antes de realizar outra alteração.'); return false; }
+  if (navigator.onLine === false) { alert('Sem internet. Nesta versão, é preciso estar conectado para salvar.'); return false; }
+  return true;
 }
+async function commit() {
+  if (!cloudContext || !data || cloudBusy) return;
+  if (!writable()) { data = clone(confirmedData); render(); return; }
+  const generation = localGeneration, context = cloudContext;
+  const payload = clone(data), revision = cloudRevision;
+  setCloudBusy(true);
+  syncStatus('Salvando na nuvem…');
+  try {
+    const next = await FinanceCloud.save(context,revision,payload);
+    if (generation !== localGeneration) return;
+    applySnapshot({revision:next,data:payload});
+  } catch(error) {
+    if (generation !== localGeneration) return;
+    data = clone(confirmedData);
+    cloudReady = false;
+    render();
+    syncStatus(error.financeMessage || 'Gravação não confirmada. Atualize os dados antes de continuar.',true);
+    alert(error.financeMessage || 'Não foi possível confirmar a gravação. Atualize os dados antes de tentar novamente.');
+  } finally {
+    if (generation === localGeneration) setCloudBusy(false);
+  }
+}
+async function refreshCloud() {
+  if (!cloudContext || cloudBusy) return;
+  const generation = localGeneration, context = cloudContext;
+  setCloudBusy(true);
+  syncStatus('Atualizando dados…');
+  try {
+    const snapshot = await FinanceCloud.load(context);
+    if (generation !== localGeneration) return;
+    applySnapshot(snapshot);
+  } catch(error) {
+    if (generation !== localGeneration) return;
+    cloudReady = false;
+    syncStatus('Não foi possível atualizar. Os valores exibidos são da última consulta confirmada.',true);
+  } finally {
+    if (generation === localGeneration) setCloudBusy(false);
+  }
+}
+$('cloudRefresh').addEventListener('click',refreshCloud);
 
 // Formulário único em janela, usado por lançamentos, contas e categorias.
 let onSave;
@@ -427,16 +560,22 @@ const actions = {
   },
   import: () => $('file').click()
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && data && KEY) actions[el.dataset.act]?.(el.dataset.id, el); });
+const mutations = new Set(['new','type','editTx','delTx','newAccount','newCat','addSub','editCat','delCat','import']);
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || !data || !cloudContext || cloudBusy) return;
+  if (mutations.has(el.dataset.act) && !writable()) return;
+  actions[el.dataset.act]?.(el.dataset.id, el);
+});
 $('form').onsubmit = e => {
   e.preventDefault();
-  if (!data || !KEY || !onSave) return;
+  if (!onSave || !writable()) return;
   try { onSave(Object.fromEntries(new FormData(e.target))); close(); commit(); } catch (x) { alert(x.message); }
 };
 $('file').onchange = async e => {
-  const f = e.target.files[0]; if (!f || !KEY || !data) return;
+  const f = e.target.files[0]; if (!f || !writable()) { e.target.value = ''; return; }
   const generation = localGeneration;
-  try { const d = Core.parseBackup(await f.text()); if (generation !== localGeneration || !KEY || !data) return; if (confirm('Substituir os dados atuais pelo backup?')) { data = d; commit(); alert('Backup restaurado.'); } }
+  try { const d = Core.parseBackup(await f.text()); if (generation !== localGeneration || !cloudContext || !writable()) return; if (confirm('Substituir TODOS os dados na nuvem deste espaço pelo backup? Isso também afeta seus outros dispositivos.')) { data = d; await commit(); } }
   catch (x) { alert(x.message); }
   e.target.value = '';
 };
@@ -532,7 +671,7 @@ $('period').onchange = $('from').onchange = $('to').onchange = () => {
 };
 
 </script><script>
-// Autenticação online, armazenamento financeiro local (versão 3.1).
+// Autenticação e dados financeiros na nuvem (versão 3.2).
 // A chave publishable é pública. Nunca usar service_role/secret aqui.
 (function () {
   'use strict';
@@ -563,6 +702,7 @@ $('period').onchange = $('from').onchange = $('to').onchange = () => {
     $('loginPassword').value = '';
   }
   function errorMessage(error) {
+    if (error?.financeMessage) return error.financeMessage;
     if (/invalid login credentials/i.test(error?.message || '')) return 'E-mail ou senha incorretos.';
     if (/email not confirmed/i.test(error?.message || '')) return 'Este e-mail ainda não foi confirmado.';
     if (error?.status === 429) return 'Muitas tentativas. Aguarde um pouco e tente novamente.';
@@ -594,11 +734,14 @@ $('period').onchange = $('from').onchange = $('to').onchange = () => {
       try {
         const { data: result, error } = await client.auth.getUser();
         if (ticket !== epoch) return;
-        pending = null;
         if (error || !result?.user || result.user.id !== expected) {
           throw error || new Error('Identidade não validada');
         }
-        activateLocalData(result.user.id);
+        message('Carregando seu espaço financeiro…');
+        const {context,snapshot} = await FinanceCloud.open(client,result.user.id,()=>ticket===epoch);
+        if (ticket !== epoch) return;
+        activateCloudData(context,snapshot);
+        pending = null;
         active = result.user.id;
         $('userEmail').textContent = result.user.email || 'Conta conectada';
         $('loginPassword').value = '';

@@ -23,3 +23,12 @@
 - SDK oficial Supabase JS incorporado, sem CDN; cache PWA atualizado.
 - Testes de autenticação em navegador com API simulada.
 - Sincronização dos dados financeiros ainda não implementada.
+
+## 3.2 — Dados na nuvem
+- Gravação e leitura transacionais nas tabelas Supabase, com revisão.
+- Bloqueio de gravações com revisão desatualizada e de novas alterações após falhas até recarregar.
+- Botão Atualizar dados e status das operações.
+- Autenticação e backups preservados.
+- Sem importação automática dos dados locais antigos.
+- Migração SQL e testes PostgreSQL local/navegador simulado.
+- Cache PWA mf-v3.2; sincronia manual e conexão necessária nesta fase.

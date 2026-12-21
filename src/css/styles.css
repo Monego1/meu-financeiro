@@ -102,3 +102,7 @@ button:disabled{cursor:not-allowed;opacity:.65}
 .session-info small{color:#d6e4dd;overflow-wrap:anywhere}
 .session-info button{width:100%}
 @media(max-width:800px){.side{display:block}.session-info{flex-direction:row;align-items:center;justify-content:space-between;padding-top:10px}.session-info button{width:auto}.login-card{padding:28px 22px}}
+.syncbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#e8f1ec;border:1px solid #d8e6dd;border-radius:11px;padding:10px 13px;margin-bottom:18px;color:#275b46;font-size:13px;font-weight:600}
+.syncbar .error{color:var(--red)}
+.syncbar button{flex-shrink:0;background:white}
+@media(max-width:470px){.syncbar{flex-wrap:wrap}.syncbar button{width:100%}}

@@ -15,13 +15,14 @@
     </form>
     <p id="loginStatus" class="login-status" role="status" aria-live="polite">Verificando sua sessão…</p>
     <button type="button" id="authRetry" class="secondary login-submit" hidden>Tentar novamente</button>
-    <p class="login-footer">Meu Financeiro 3.1</p>
+    <p class="login-footer">Meu Financeiro 3.2</p>
   </div>
 </div>
 <div class="app" id="financeApp" hidden inert>
 <aside class="side"><div class="brand">meu<span>financeiro</span></div><nav class="nav"><button data-act="view" data-id="home" data-title="Visão geral" class=active>◫ Visão geral</button><button data-act="view" data-id="transactions" data-title="Lançamentos">⇄ Lançamentos</button><button data-act="view" data-id="accounts" data-title="Contas">▣ Contas</button><button data-act="view" data-id="categories" data-title="Categorias">☷ Categorias</button><button data-act="view" data-id="reports" data-title="Relatórios">◔ Relatórios</button></nav><div class="session-info"><small id="userEmail"></small><button type="button" id="logout" class="secondary">Sair</button></div></aside>
 <main>
 <header class="top"><h1 id="title">Visão geral</h1><input id="month" class="month" type="month" aria-label="Mês"></header>
+<div class="syncbar"><span id="syncStatus" role="status" aria-live="polite">Conectando à nuvem…</span><button id="cloudRefresh" type="button" class="secondary">Atualizar dados</button></div>
 <section id="home">
 <div class="cards"><div class="card"><small>Saldo total das contas</small><div class="amount " id="total"></div></div><div class="card"><small>Receitas do mês</small><div class="amount green" id="income"></div></div><div class="card"><small>Despesas do mês</small><div class="amount red" id="expense"></div></div><div class="card"><small>Resultado do mês</small><div class="amount " id="balance"></div></div></div>
 <p><button class="primary" data-act="new">+ Novo lançamento</button></p>
@@ -33,8 +34,8 @@
 <section id="transactions" hidden><div class="panel"><div class="head"><h2>Histórico</h2><button class="primary" data-act="new">+ Novo lançamento</button></div><div class="toolbar"><input id="search" placeholder="Buscar descrição"><select id="filter"><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option><option value="transfer">Transferências</option></select></div><div id="all"></div></div></section>
 <section id="accounts" hidden><div class="panel"><div class="head"><h2>Minhas contas</h2><button class="primary" data-act="newAccount">+ Nova conta</button></div><div id="accountList"></div></div></section>
 <section id="categories" hidden><div class="panel"><div class="head"><h2>Categorias</h2><button class="primary" data-act="newCat">+ Nova categoria</button></div><div id="categoryList"></div></div></section>
-<footer>Meu Financeiro 3.1 · Lançamentos salvos neste dispositivo. Sincronização em breve.</footer>
+<footer>Meu Financeiro 3.2 · Lançamentos no Supabase · Atualize para consultar alterações de outro dispositivo.</footer>
 </main></div>
 <div class="modalback" id="back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle"></h2><form id="form"><div id="fields"></div><div class="actions"><button type="button" class="secondary" data-act="close">Cancelar</button><button class="primary">Salvar</button></div></form></div></div>
-<script src="vendor/supabase-2.121.0.js"></script><script src="js/core.js"></script><script src="js/ui.js"></script><script src="js/reports.js"></script><script src="js/auth.js"></script>
+<script src="vendor/supabase-2.121.0.js"></script><script src="js/core.js"></script><script src="js/cloud.js"></script><script src="js/ui.js"></script><script src="js/reports.js"></script><script src="js/auth.js"></script>
 </body></html>

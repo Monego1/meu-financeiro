@@ -1,76 +1,100 @@
-# Meu Financeiro — 3.1 (Autenticação)
+# Meu Financeiro 3.2 — Dados na nuvem
 
-Aplicativo pessoal de controle financeiro, com as funcionalidades da versão
-2.2 e autenticação por e-mail/senha no Supabase. Esta versão **não sincroniza
-os lançamentos com a nuvem**.
+Esta versão grava receitas, despesas, transferências, contas e categorias
+no Supabase. O servidor é a fonte de verdade; a aplicação não mantém
+uma cópia financeira persistente no armazenamento do navegador.
+A sessão de autenticação continua persistida pelo SDK oficial.
 
-## Antes de atualizar
+## Instalação — faça nesta ordem
 
-Na versão anterior em cada dispositivo, abra a Visão geral e exporte um backup
-JSON dos dados que desejar conservar. Guarde-o em local seguro (não envie ao
-GitHub). O armazenamento antigo `meuFinanceiro_v2` não é apagado nem importado
-automaticamente. Dados associados a um usuário são armazenados sob uma chave
-local exclusiva `meuFinanceiro_v2_user_<id-do-usuário>`.
+1. Na versão 3.1 **em cada dispositivo**, exporte o backup JSON dos registros
+   que quiser conservar. Eles não serão migrados automaticamente. Guarde os
+   backups fora do GitHub.
+2. Abra o projeto meu-financeiro no Supabase → SQL Editor → New query.
+   Abra `sql/atualizacao_3.2.sql` em um editor de texto, copie todo o conteúdo,
+   cole no SQL Editor e clique em Run. O script espera as cinco tabelas
+   criadas na etapa 7; acrescenta uma revisão e funções de leitura/gravação.
+   Se houver erro, pare e confira com o desenvolvedor antes de prosseguir.
+3. Envie os arquivos extraídos para a raiz do repositório meu-financeiro
+   no GitHub, substituindo os arquivos existentes. Commit:
+   "Versão 3.2 - Dados na nuvem".
+4. Aguarde o GitHub Pages e recarregue o endereço publicado:
+   https://monego1.github.io/meu-financeiro/
+5. Entre com seu usuário. Um espaço vazio é inicializado com uma conta
+   e categorias padrão, sem usar os dados locais antigos.
+6. Caso deseje recuperar registros da 3.1, importe um backup manualmente.
+   IMPORTANTE: importação substitui o conjunto de dados inteiro do espaço
+   na nuvem, inclusive nos demais dispositivos. Não consolida dois backups.
+7. Cadastre um lançamento fictício no computador, aguarde "Dados atualizados
+   na nuvem", abra no celular (ou toque em Atualizar dados). Faça o processo
+   inverso. Teste também exclusão, edição, transferências e backup.
 
-## Publicação no GitHub Pages
+## Funcionamento
 
-1. Extraia o ZIP.
-2. Envie os arquivos e pastas contidos nele para a raiz do repositório
-   meu-financeiro; substitua os existentes. Não envie credenciais privadas
-   nem backups.
-3. Registre um commit "Versão 3.1 - Autenticação Supabase".
-4. Aguarde o deploy do GitHub Pages e acesse
-   https://monego1.github.io/meu-financeiro/.
-5. Conectado à internet, recarregue a página (inclusive o PWA no celular).
-6. Entre com o e-mail e a senha do usuário criado por você no Supabase.
-7. Para recuperar registros anteriores, importe seu backup manualmente.
+- Login com e-mail e senha, sessão persistente e logout.
+- Todas as funcionalidades financeiras da versão 2.2.
+- Leitura do banco ao abrir o aplicativo e ao pressionar "Atualizar dados".
+- Gravações síncronas confirmadas pelo banco; requer conexão com a internet.
+- A revisão do espaço financeiro impede que uma gravação desatualizada
+  sobrescreva uma gravação mais recente. Em caso de conflito, atualize
+  e refaça a alteração. Não há mesclagem automática.
+- Falhas de gravação não são apresentadas como sucesso: o painel volta à
+  última versão confirmada e solicita atualização antes de novas alterações.
+- O backend usa as tabelas normalizadas, com operações transacionais.
+  Por simplicidade, cada gravação envia e substitui atomicamente todo o
+  conjunto de dados do espaço. Adequado ao uso pessoal inicial; futuras
+  versões poderão gravar somente mudanças individuais para reduzir volume.
+- Backups JSON continuam no formato 2; exportação reflete a última consulta
+  confirmada. Atualize os dados antes de exportar.
+- Dados da 3.1 no navegador permanecem intactos e não são enviados
+  automaticamente à nuvem.
 
-O index.html distribuído contém CSS, JavaScript e cliente Supabase locais,
-sem CDN. A autenticação necessita de internet e o site deve ser aberto por
-HTTPS (ou HTTP em servidor local de desenvolvimento). Abrir pelo gerenciador
-de arquivos não é mais o fluxo suportado para autenticação.
+## Segurança
 
-## Autenticação e dados
+- A leitura usa as regras RLS existentes e verifica a associação de membro.
+- A escrita direta nas tabelas financeiras de clientes autenticados foi
+  revogada. A função finance_save verifica auth.uid(), associação,
+  revisão e constraints antes de confirmar a transação.
+- Não use chaves secret/service_role ou senha do banco no GitHub.
+  Somente a chave publishable do projeto está incorporada.
+- Teste com dados fictícios até confirmar o isolamento no Supabase real.
+  O teste local reproduz o esquema e as regras, mas não prova o estado
+  efetivo do projeto publicado.
 
-- A URL do projeto e a chave publishable estão configuradas em src/js/auth.js.
-  São dados destinados ao cliente; nunca substitua a chave pública por uma
-  chave secret/service_role, e nunca coloque a senha do banco de dados no código.
-- Supabase Auth valida o e-mail e senha. A sessão é persistida pelo SDK.
-  A sessão restaurada é validada com o servidor antes de mostrar os dados.
-- O botão Sair limpa a interface e encerra a sessão neste dispositivo.
-- A autenticação não criptografa os dados locais: quem tiver acesso aos
-  arquivos ou ao armazenamento do navegador poderá lê-los.
-- As receitas/despesas/transferências, contas, categorias e relatórios
-  permanecem locais. O banco de dados remoto ainda não recebe registros.
-- Não há cadastro público nem recuperação de senha pela interface nesta versão.
-  O administrador cria/gerencia usuários no painel Supabase.
-- A sincronização, importação remota, controle de conflitos, políticas do banco
-  e funcionamento offline após reabertura serão validados em versões futuras.
-- Backups JSON preservam a estrutura de dados da versão 2.2, sem sessão de login.
+## Escopo e limitações
 
-## Código-fonte
+- Nesta etapa, não há atualização automática ao vivo: use "Atualizar dados".
+- É necessário estar online para abrir e salvar. O PWA continua instalável,
+  mas o modo offline com fila de alterações será implementado posteriormente.
+- Nesta versão, cada usuário acessa apenas o espaço próprio; a estrutura
+  de membros continua preparada para compartilhamento futuro.
+- Sem cadastro público, recuperação de senha na interface, cartões ou recorrências.
 
-- src/index.html: estrutura do aplicativo.
-- src/css/styles.css: estilos responsivos.
-- src/js/core.js: regras e cálculos financeiros.
-- src/js/ui.js: interface, eventos e armazenamento local por usuário.
-- src/js/reports.js: relatórios e gráficos.
-- src/js/auth.js: integração com Supabase Auth.
-- src/vendor: SDK Supabase JS 2.121.0, obtido do pacote npm oficial, e licença.
-- build.py: gera index.html autossuficiente. Após alterar src, execute
-  `python3 build.py` antes de publicar.
-- sw.js: cache PWA atualizado para mf-v3.1.
+## Código
 
-## Testes
+- `src/index.html`, `src/css/styles.css`: interface.
+- `src/js/core.js`: cálculos/validação de backup.
+- `src/js/cloud.js`: leitura e gravação Supabase, controle de versão.
+- `src/js/ui.js`: interface e fluxo de gravação/recarga.
+- `src/js/reports.js`: relatórios.
+- `src/js/auth.js`: login e validação da sessão.
+- `src/vendor/`: Supabase JS 2.121.0 e licença.
+- `sql/atualizacao_3.2.sql`: migração.
+- `build.py`: gera index.html autossuficiente (python3 build.py).
+- `sw.js`: atualização do cache PWA.
 
-`node tests/core.test.js`: regras financeiras e relatórios.
+## Testes realizados
 
-`node tests/auth.browser.test.cjs`: teste de interface com Chromium e
-Playwright (instalados separadamente). Configure CHROMIUM_PATH se necessário.
-Usa endpoints Supabase simulados, e não acessa o projeto nem contas reais.
+- `node tests/core.test.js`: cálculo financeiro e relatórios.
+- `node tests/cloud.sql.test.cjs`: PostgreSQL local por PGlite
+  (instale @electric-sql/pglite separadamente); migração, versões,
+  isolamento por RLS, acesso anônimo negado, escrita direta negada,
+  constraints e rollback.
+- `node tests/auth.browser.test.cjs`: Chromium/Playwright com API
+  Supabase simulada; dois contextos de navegador, dois usuários,
+  login e logout, persistência, backup, relatórios, recarga,
+  rejeição de conflito e falha de gravação. Configure CHROMIUM_PATH
+  se necessário.
 
-Testes em ambiente local: autenticação simulada, senha inválida, persistência
-da sessão após recarga, novo lançamento, relatórios, backup, logout,
-isolamento local entre duas contas e preservação da chave de dados antiga.
-Login real e comportamento no Android/PWA precisam ser validados no site
-publicado. Enquanto isso, utilize somente lançamentos fictícios.
+Os testes não acessam as contas reais. É necessária validação no projeto
+publicado e em dispositivos reais.

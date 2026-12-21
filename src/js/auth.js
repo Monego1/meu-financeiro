@@ -1,4 +1,4 @@
-// Autenticação online, armazenamento financeiro local (versão 3.1).
+// Autenticação e dados financeiros na nuvem (versão 3.2).
 // A chave publishable é pública. Nunca usar service_role/secret aqui.
 (function () {
   'use strict';
@@ -29,6 +29,7 @@
     $('loginPassword').value = '';
   }
   function errorMessage(error) {
+    if (error?.financeMessage) return error.financeMessage;
     if (/invalid login credentials/i.test(error?.message || '')) return 'E-mail ou senha incorretos.';
     if (/email not confirmed/i.test(error?.message || '')) return 'Este e-mail ainda não foi confirmado.';
     if (error?.status === 429) return 'Muitas tentativas. Aguarde um pouco e tente novamente.';
@@ -60,11 +61,14 @@
       try {
         const { data: result, error } = await client.auth.getUser();
         if (ticket !== epoch) return;
-        pending = null;
         if (error || !result?.user || result.user.id !== expected) {
           throw error || new Error('Identidade não validada');
         }
-        activateLocalData(result.user.id);
+        message('Carregando seu espaço financeiro…');
+        const {context,snapshot} = await FinanceCloud.open(client,result.user.id,()=>ticket===epoch);
+        if (ticket !== epoch) return;
+        activateCloudData(context,snapshot);
+        pending = null;
         active = result.user.id;
         $('userEmail').textContent = result.user.email || 'Conta conectada';
         $('loginPassword').value = '';
