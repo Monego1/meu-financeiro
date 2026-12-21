@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#174b3d">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="css/styles.css"><title>Meu Financeiro</title></head>
+<body><div class="app">
+<aside class="side"><div class="brand">meu<span>financeiro</span></div><nav class="nav"><button data-act="view" data-id="home" data-title="Visão geral" class=active>◫ Visão geral</button><button data-act="view" data-id="transactions" data-title="Lançamentos">⇄ Lançamentos</button><button data-act="view" data-id="accounts" data-title="Contas">▣ Contas</button><button data-act="view" data-id="categories" data-title="Categorias">☷ Categorias</button><button data-act="view" data-id="reports" data-title="Relatórios">◔ Relatórios</button></nav></aside>
+<main>
+<header class="top"><h1 id="title">Visão geral</h1><input id="month" class="month" type="month" aria-label="Mês"></header>
+<section id="home">
+<div class="cards"><div class="card"><small>Saldo total das contas</small><div class="amount " id="total"></div></div><div class="card"><small>Receitas do mês</small><div class="amount green" id="income"></div></div><div class="card"><small>Despesas do mês</small><div class="amount red" id="expense"></div></div><div class="card"><small>Resultado do mês</small><div class="amount " id="balance"></div></div></div>
+<p><button class="primary" data-act="new">+ Novo lançamento</button></p>
+<div class="panel"><div class="head"><h2>Despesas do mês por categoria</h2><button class="secondary" data-act="view" data-id="reports">Ver relatórios</button></div><div id="summary"></div></div><p></p>
+<div class="panel"><div class="head"><h2>Movimentações recentes</h2></div><div id="recent"></div></div>
+<p><button class="secondary" data-act="backup">Exportar backup</button> <button class="secondary" data-act="import">Importar backup</button><input id="file" type="file" hidden accept=".json,application/json"></p>
+</section>
+<section id="reports" hidden><div class="toolbar"><select id="period" aria-label="Período"><option value="0">Este mês</option><option value="prev">Mês anterior</option><option value="2">Últimos 3 meses</option><option value="5">Últimos 6 meses</option><option value="year">Este ano</option><option value="custom">Período personalizado</option></select><span id="custom" hidden><label>De <input id="from" type="date"></label> <label>até <input id="to" type="date"></label></span></div><div id="report"></div></section>
+<section id="transactions" hidden><div class="panel"><div class="head"><h2>Histórico</h2><button class="primary" data-act="new">+ Novo lançamento</button></div><div class="toolbar"><input id="search" placeholder="Buscar descrição"><select id="filter"><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option><option value="transfer">Transferências</option></select></div><div id="all"></div></div></section>
+<section id="accounts" hidden><div class="panel"><div class="head"><h2>Minhas contas</h2><button class="primary" data-act="newAccount">+ Nova conta</button></div><div id="accountList"></div></div></section>
+<section id="categories" hidden><div class="panel"><div class="head"><h2>Categorias</h2><button class="primary" data-act="newCat">+ Nova categoria</button></div><div id="categoryList"></div></div></section>
+<footer>Meu Financeiro 2.2. Seus dados ficam neste navegador.</footer>
+</main></div>
+<div class="modalback" id="back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle"></h2><form id="form"><div id="fields"></div><div class="actions"><button type="button" class="secondary" data-act="close">Cancelar</button><button class="primary">Salvar</button></div></form></div></div>
+<script src="js/core.js"></script><script src="js/ui.js"></script><script src="js/reports.js"></script>
+</body></html>

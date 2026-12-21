@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#174b3d">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><style>
+:root{--g:#174b3d;--bg:#f4f6f5;--line:#e5ebe7;--muted:#718078;--red:#bd4b4b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#17231f;font:15px system-ui, sans-serif}
+.app{min-height:100vh;display:grid;grid-template-columns:225px 1fr}
+.side{background:#173f35;color:white;padding:25px 16px}
+.brand{font-size:21px;font-weight:800;margin:0 8px 28px}
+.brand span{color:#a7d6bd}
+.nav{display:grid;gap:7px}
+.nav button{background:none;border:0;color:#d6e4dd;text-align:left;padding:12px;border-radius:9px;font-weight:650}
+.nav button.active{background:#ffffff20;color:white}
+main{padding:30px;max-width:1300px;width:100%;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;gap:12px}
+.muted,.eyebrow{color:var(--muted)}
+h1{font-size:27px;margin:3px 0}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.month,input,select{padding:10px;border:1px solid var(--line);border-radius:9px;background:white}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:17px}
+.card,.panel{background:white;border:1px solid var(--line);border-radius:15px;padding:18px}
+.card small{color:var(--muted);font-weight:650}
+.amount{font-size:26px;font-weight:800;margin-top:8px}
+.green{color:#236b55}
+.red{color:var(--red)}
+.layout{display:grid;grid-template-columns:1.4fr .8fr;gap:16px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+h2{font-size:16px;margin:0}
+.primary,.secondary{border:0;border-radius:9px;padding:10px 13px;font-weight:700}
+.primary{background:var(--g);color:white}
+.secondary{background:#edf3ef;color:var(--g)}
+.tx{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.tx:first-child{border-top:0}
+.ico{background:#edf4f0;border-radius:10px;padding:10px}
+.info{flex:1;min-width:0}
+.info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{font-size:12px;color:var(--muted)}
+.val{font-weight:750;white-space:nowrap}
+.empty{text-align:center;padding:25px;color:var(--muted)}
+.bar{height:7px;background:#edf1ef;border-radius:10px;margin-top:6px}
+.bar i{display:block;background:#4b9b78;height:100%;border-radius:10px}
+.barrow{margin:13px 0}
+.barrow div:first-child{display:flex;justify-content:space-between;font-size:13px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.modalback{display:none;position:fixed;inset:0;background:#0009;align-items:center;justify-content:center;padding:15px}
+.modalback.show{display:flex}
+.modal{background:white;padding:22px;border-radius:16px;width:min(460px,100%);max-height:95vh;overflow:auto}
+.field{display:grid;gap:5px;margin:12px 0}
+.field label{font-size:13px;font-weight:700;color:#59675f}
+.field input,.field select{width:100%}
+.switch{display:flex;background:#eef3f0;padding:4px;border-radius:9px}
+.switch button{flex:1;border:0;padding:9px;background:none;border-radius:7px}
+.switch .sel{background:white;color:var(--g);font-weight:700}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+section[hidden]{display:none}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+
+@media(max-width:800px){.app{display:block}
+.side{padding:13px}
+.brand{margin:0 5px 10px}
+.nav{display:flex;overflow:auto}
+.nav button{white-space:nowrap;padding:9px}
+main{padding:20px 13px}
+.layout{grid-template-columns:1fr}
+.cards{gap:8px}
+.card{padding:13px}
+.amount{font-size:20px}
+}
+@media(max-width:470px){.cards{grid-template-columns:1fr 1fr}
+.cards .card:last-child{grid-column:span 2}
+.top{align-items:flex-start;flex-direction:column}
+.month{width:100%}
+}
+button{cursor:pointer;font:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7ab99c}
+.cards{grid-template-columns:repeat(4,1fr)}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}.two>*{min-width:0}
+.link{display:block;width:100%;background:none;border:0;padding:0;text-align:left;color:inherit}.child{padding-left:32px}.mini{padding:6px 9px}
+@media(max-width:800px){.cards{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.cards .card:last-child{grid-column:auto}.amount{overflow-wrap:anywhere}.tx{flex-wrap:wrap}.tx .info{flex-basis:55%}}
+.block{margin-bottom:16px;min-width:0}.two{align-items:start}
+.donut{display:block;width:min(230px,100%);margin:12px auto;cursor:pointer}.donut text{font-size:3.6px;font-weight:800;text-anchor:middle}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}.in{background:#2f8a64}.out{background:#bd4b4b}
+.barrow{min-height:44px}.barrow span{min-width:0;overflow-wrap:anywhere}.barrow b{text-align:right}
+.entry{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.entry small{display:block;color:var(--muted)}.entry span{min-width:0;overflow-wrap:anywhere}.entry b{white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(32px,1fr));gap:4px}.cols button{border:0;background:none;padding:0}.cols span{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:110px;border-bottom:1px solid var(--line)}.cols i{width:40%}.cols small{font-size:10px}
+.linechart{display:block;width:100%;margin-top:12px;overflow:visible}.linechart polyline{fill:none;stroke:var(--g);stroke-width:2}.linechart circle{fill:var(--g)}.linechart rect{fill:transparent;cursor:pointer}
+@media(max-width:800px){.nav{flex-wrap:wrap}}
+</style><title>Meu Financeiro</title></head>
+<body><div class="app">
+<aside class="side"><div class="brand">meu<span>financeiro</span></div><nav class="nav"><button data-act="view" data-id="home" data-title="Visão geral" class=active>◫ Visão geral</button><button data-act="view" data-id="transactions" data-title="Lançamentos">⇄ Lançamentos</button><button data-act="view" data-id="accounts" data-title="Contas">▣ Contas</button><button data-act="view" data-id="categories" data-title="Categorias">☷ Categorias</button><button data-act="view" data-id="reports" data-title="Relatórios">◔ Relatórios</button></nav></aside>
+<main>
+<header class="top"><h1 id="title">Visão geral</h1><input id="month" class="month" type="month" aria-label="Mês"></header>
+<section id="home">
+<div class="cards"><div class="card"><small>Saldo total das contas</small><div class="amount " id="total"></div></div><div class="card"><small>Receitas do mês</small><div class="amount green" id="income"></div></div><div class="card"><small>Despesas do mês</small><div class="amount red" id="expense"></div></div><div class="card"><small>Resultado do mês</small><div class="amount " id="balance"></div></div></div>
+<p><button class="primary" data-act="new">+ Novo lançamento</button></p>
+<div class="panel"><div class="head"><h2>Despesas do mês por categoria</h2><button class="secondary" data-act="view" data-id="reports">Ver relatórios</button></div><div id="summary"></div></div><p></p>
+<div class="panel"><div class="head"><h2>Movimentações recentes</h2></div><div id="recent"></div></div>
+<p><button class="secondary" data-act="backup">Exportar backup</button> <button class="secondary" data-act="import">Importar backup</button><input id="file" type="file" hidden accept=".json,application/json"></p>
+</section>
+<section id="reports" hidden><div class="toolbar"><select id="period" aria-label="Período"><option value="0">Este mês</option><option value="prev">Mês anterior</option><option value="2">Últimos 3 meses</option><option value="5">Últimos 6 meses</option><option value="year">Este ano</option><option value="custom">Período personalizado</option></select><span id="custom" hidden><label>De <input id="from" type="date"></label> <label>até <input id="to" type="date"></label></span></div><div id="report"></div></section>
+<section id="transactions" hidden><div class="panel"><div class="head"><h2>Histórico</h2><button class="primary" data-act="new">+ Novo lançamento</button></div><div class="toolbar"><input id="search" placeholder="Buscar descrição"><select id="filter"><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option><option value="transfer">Transferências</option></select></div><div id="all"></div></div></section>
+<section id="accounts" hidden><div class="panel"><div class="head"><h2>Minhas contas</h2><button class="primary" data-act="newAccount">+ Nova conta</button></div><div id="accountList"></div></div></section>
+<section id="categories" hidden><div class="panel"><div class="head"><h2>Categorias</h2><button class="primary" data-act="newCat">+ Nova categoria</button></div><div id="categoryList"></div></div></section>
+<footer>Meu Financeiro 2.2. Seus dados ficam neste navegador.</footer>
+</main></div>
+<div class="modalback" id="back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle"></h2><form id="form"><div id="fields"></div><div class="actions"><button type="button" class="secondary" data-act="close">Cancelar</button><button class="primary">Salvar</button></div></form></div></div>
+<script>
+// Regras de negócio e dados (sem DOM). Valores sempre em centavos inteiros.
+(function (g) {
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+  function seed() {
+    const d = { version: 2, accounts: [{ id: 'a1', name: 'Conta principal', opening: 0 }], categories: [], transactions: [] };
+    const add = (name, type, icon, subs = []) => {
+      const id = uid(); d.categories.push({ id, name, type, icon, parentId: null });
+      subs.forEach(s => d.categories.push({ id: uid(), name: s, type, icon, parentId: id }));
+    };
+    add('Moradia', 'expense', '🏠', ['Aluguel', 'Condomínio', 'Manutenção']);
+    add('Alimentação', 'expense', '🛒', ['Mercado', 'Restaurantes', 'Delivery']);
+    add('Transporte', 'expense', '🛵', ['Combustível', 'Manutenção', 'Seguro']);
+    [['Saúde', '💊'], ['Lazer', '🎮'], ['Contas', '🧾'], ['Outros', '📦']].forEach(c => add(c[0], 'expense', c[1]));
+    add('Trabalho', 'income', '💰', ['Salário', 'Renda extra']);
+    return d;
+  }
+  // Lança erro com mensagem legível se a movimentação for inválida.
+  function checkTx(d, t) {
+    const has = id => d.accounts.some(a => a.id === id);
+    const fail = m => { throw new Error(m); };
+    if (!['income', 'expense', 'transfer'].includes(t.type)) fail('Tipo inválido.');
+    if (!Number.isSafeInteger(t.cents) || t.cents <= 0) fail('Informe um valor maior que zero.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date)) fail('Informe a data.');
+    if (!has(t.accountId)) fail('Selecione uma conta.');
+    if (t.type === 'transfer') {
+      if (!has(t.toAccountId)) fail('Selecione a conta de destino (cadastre uma segunda conta se necessário).');
+      if (t.toAccountId === t.accountId) fail('Origem e destino precisam ser diferentes.');
+    } else if (!d.categories.some(c => c.id === t.categoryId && c.type === t.type)) fail('Selecione uma categoria.');
+  }
+  function upsertTx(d, t) {
+    checkTx(d, t);
+    const i = d.transactions.findIndex(x => x.id === t.id);
+    if (i < 0) d.transactions.push({ ...t, id: t.id || uid() }); else d.transactions[i] = t;
+  }
+  const balance = (d, id) => d.transactions.reduce((s, t) => {
+    if (t.accountId === id) s += t.type === 'income' ? t.cents : -t.cents;
+    if (t.type === 'transfer' && t.toAccountId === id) s += t.cents;
+    return s;
+  }, d.accounts.find(a => a.id === id).opening);
+  const total = d => d.accounts.reduce((s, a) => s + balance(d, a.id), 0);
+  // Sem parentId: soma por categoria principal. Com parentId: divide entre subcategorias e lançamentos diretos.
+  function breakdown(d, txs, type, parentId) {
+    const sums = {};
+    for (const t of txs) {
+      if (t.type !== type) continue;
+      const c = d.categories.find(x => x.id === t.categoryId);
+      if (parentId && c.id !== parentId && c.parentId !== parentId) continue;
+      const key = parentId ? c.id : c.parentId || c.id;
+      sums[key] = (sums[key] || 0) + t.cents;
+    }
+    const all = Object.values(sums).reduce((a, b) => a + b, 0);
+    return Object.entries(sums).map(([id, cents]) => ({ id, cents, pct: cents / all * 100,
+      name: id === parentId ? 'Direto na categoria' : d.categories.find(c => c.id === id).name }))
+      .sort((a, b) => b.cents - a.cents);
+  }
+  function removeCategory(d, id) {
+    if (d.categories.some(c => c.parentId === id)) throw new Error('Exclua ou mova antes as subcategorias.');
+    if (d.transactions.some(t => t.categoryId === id)) throw new Error('Há lançamentos nesta categoria. Altere-os antes de excluir.');
+    d.categories = d.categories.filter(c => c.id !== id);
+  }
+  // Valida um backup da v2 antes de substituir os dados.
+  function parseBackup(text) {
+    let d; const bad = () => { throw new Error('Arquivo inválido ou de outra versão (backups da v1 não são aceitos).'); };
+    try {
+      d = JSON.parse(text);
+      if (d.version !== 2) bad();
+      const all = [...d.accounts, ...d.categories, ...d.transactions];
+      if (!all.every(x => /^[\w-]+$/.test(x.id)) || new Set(all.map(x => x.id)).size !== all.length) bad();
+      if (!d.accounts.every(a => typeof a.name === 'string' && Number.isSafeInteger(a.opening))) bad();
+      if (!d.categories.every(c => typeof c.name === 'string' && ['income', 'expense'].includes(c.type) &&
+        (!c.parentId || d.categories.some(p => p.id === c.parentId && !p.parentId && p.type === c.type)))) bad();
+      d.transactions.forEach(t => checkTx(d, t));
+    } catch (e) { bad(); }
+    return d;
+  }
+  // Saldo consolidado ao fim do dia; transferências não alteram o total.
+  const totalAt = (d, date) => d.transactions.reduce((s, t) => t.date > date || t.type === 'transfer' ? s : s + (t.type === 'income' ? t.cents : -t.cents),
+    d.accounts.reduce((s, a) => s + a.opening, 0));
+  // Categoria > subcategoria > lançamentos. subs = null quando a categoria não tem subcategorias.
+  function tree(d, txs, type) {
+    const group = (id, name, list) => ({ id, name, cents: list.reduce((s, t) => s + t.cents, 0), txs: [...list].sort((a, b) => b.date.localeCompare(a.date)) });
+    const order = (a, b) => b.cents - a.cents;
+    return d.categories.filter(c => c.type === type && !c.parentId).map(p => {
+      const kids = d.categories.filter(c => c.parentId === p.id);
+      const mine = txs.filter(t => t.type === type && (t.categoryId === p.id || kids.some(k => k.id === t.categoryId)));
+      const subs = kids.length ? [...kids.map(k => group(k.id, k.name, mine.filter(t => t.categoryId === k.id))),
+        group('none', 'Sem subcategoria', mine.filter(t => t.categoryId === p.id))].filter(g => g.txs.length).sort(order) : null;
+      return { ...group(p.id, p.name, mine), subs };
+    }).filter(g => g.txs.length).sort(order);
+  }
+  // Intervalos (dia ou mês) entre duas datas, recortados pelo período.
+  function buckets(from, to, daily) {
+    const out = [], iso = x => x.toISOString().slice(0, 10);
+    for (let x = new Date(from + 'T00:00:00Z'); iso(x) <= to;) {
+      const start = iso(x);
+      if (daily) x.setUTCDate(x.getUTCDate() + 1); else x.setUTCMonth(x.getUTCMonth() + 1, 1);
+      const end = iso(new Date(x - 864e5));
+      out.push({ start, end: end > to ? to : end });
+    }
+    return out;
+  }
+  const api = { totalAt, tree, buckets, uid, seed, upsertTx, balance, total, breakdown, removeCategory, parseBackup };
+  if (typeof module !== 'undefined') module.exports = api; else g.Core = api;
+})(this);
+</script><script>
+// Interface: renderização e eventos. Regras ficam em core.js.
+const KEY = 'meuFinanceiro_v2', $ = id => document.getElementById(id);
+const money = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const today = () => new Date().toLocaleDateString('sv-SE'); // data local AAAA-MM-DD
+const brDate = s => s.split('-').reverse().join('/');
+let data;
+try { const s = localStorage.getItem(KEY); data = s ? Core.parseBackup(s) : Core.seed(); }
+catch (e) { alert('Não foi possível ler os dados salvos. Uma cópia foi preservada no navegador.'); try { localStorage.setItem(KEY + '_erro', localStorage.getItem(KEY)); } catch (_) {} data = Core.seed(); }
+
+const cat = id => data.categories.find(c => c.id === id);
+const acc = id => data.accounts.find(a => a.id === id)?.name;
+const catName = id => { const c = cat(id); return c.parentId ? `${cat(c.parentId).name} › ${c.name}` : c.name; };
+const btn = (act, id, label, title) => `<button type="button" class="secondary mini" data-act="${act}" data-id="${id}" title="${title}" aria-label="${title}">${label}</button>`;
+const item = (icon, name, sub, extra) => `<div class="tx"><div class="ico">${esc(icon)}</div><div class="info"><b>${esc(name)}</b><span class="sub">${esc(sub)}</span></div>${extra}</div>`;
+const empty = m => `<div class="empty">${m}</div>`;
+
+function txRow(t) {
+  const tr = t.type === 'transfer', inc = t.type === 'income';
+  return item(tr ? '⇄' : cat(t.categoryId).icon, t.description || 'Transferência',
+    `${tr ? acc(t.accountId) + ' → ' + acc(t.toAccountId) : catName(t.categoryId) + ', ' + acc(t.accountId)}, ${brDate(t.date)}`,
+    `<div class="val ${tr ? '' : inc ? 'green' : 'red'}">${tr ? '' : inc ? '+ ' : '− '}${money(t.cents)}</div>${btn('editTx', t.id, '✎', 'Editar')}${btn('delTx', t.id, '×', 'Excluir')}`);
+}
+function summary(txs) {
+  return Core.breakdown(data, txs, 'expense').slice(0, 5).map(r => `<div class="barrow"><div><span>${esc(r.name)}</span><b>${money(r.cents)} (${pct(r.pct)})</b></div><div class="bar"><i style="width:${r.pct}%"></i></div></div>`).join('') || empty('Nenhuma despesa neste mês.');
+}
+const pct = n => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+function render() {
+  const month = $('month').value, txs = data.transactions.filter(t => !month || t.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date));
+  const sum = type => txs.filter(t => t.type === type).reduce((s, t) => s + t.cents, 0);
+  const inc = sum('income'), out = sum('expense');
+  $('income').textContent = money(inc); $('expense').textContent = money(out);
+  $('balance').textContent = money(inc - out); $('total').textContent = money(Core.total(data));
+  $('recent').innerHTML = txs.slice(0, 6).map(txRow).join('') || empty('Nenhuma movimentação neste mês.');
+  $('summary').innerHTML = summary(txs);
+  const q = $('search').value.toLowerCase(), f = $('filter').value;
+  $('all').innerHTML = txs.filter(t => (f === 'all' || t.type === f) && (t.description || 'Transferência').toLowerCase().includes(q)).map(txRow).join('') || empty('Nenhum lançamento encontrado.');
+  $('accountList').innerHTML = data.accounts.map(a => item('▣', a.name, 'Saldo inicial: ' + money(a.opening), `<b>${money(Core.balance(data, a.id))}</b>`)).join('');
+  $('categoryList').innerHTML = ['expense', 'income'].map(type => `<h2>${type === 'income' ? 'Receitas' : 'Despesas'}</h2>` + data.categories.filter(c => c.type === type && !c.parentId).map(p =>
+    [p, ...data.categories.filter(c => c.parentId === p.id)].map(c => `<div class="${c.parentId ? 'child' : ''}">${item(c.icon, c.name, c.parentId ? 'Subcategoria' : 'Categoria principal',
+      (c.parentId ? '' : btn('addSub', c.id, '+ Sub', 'Nova subcategoria')) + btn('editCat', c.id, '✎', 'Editar') + btn('delCat', c.id, '×', 'Excluir'))}</div>`).join('')).join('')).join('');
+  window.renderReports?.();
+}
+function commit() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { alert('Não foi possível salvar. Exporte um backup agora.'); }
+  render();
+}
+
+// Formulário único em janela, usado por lançamentos, contas e categorias.
+let onSave;
+const field = (name, label, value = '', type = 'text', attr = '') => `<div class="field"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attr}></div>`;
+const select = (name, label, list, value) => `<div class="field"><label for="${name}">${label}</label><select id="${name}" name="${name}">${list.map(([v, l]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+function modal(title, html, save) {
+  $('mtitle').textContent = title; $('fields').innerHTML = html; onSave = save; $('back').classList.add('show');
+  $('fields').querySelector('input,select').focus();
+}
+const close = () => $('back').classList.remove('show');
+function txForm(t) {
+  const type = t.type, tr = type === 'transfer';
+  const accounts = data.accounts.map(a => [a.id, a.name]);
+  const cats = data.categories.filter(c => c.type === type).map(c => [c.id, catName(c.id)]).sort((a, b) => a[1].localeCompare(b[1]));
+  const tabs = `<div class="switch">${[['expense', 'Despesa'], ['income', 'Receita'], ['transfer', 'Transferência']].map(([v, l]) => `<button type="button" data-act="type" data-id="${v}" class="${v === type ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
+  modal(t.id ? 'Editar movimentação' : 'Nova movimentação', tabs +
+    field('cents', 'Valor (R$)', t.cents ? (t.cents / 100).toFixed(2) : '', 'number', 'min="0.01" step="0.01" inputmode="decimal" required') +
+    (tr ? '' : field('description', 'Descrição', t.description, 'text', 'required') + select('categoryId', 'Categoria', cats, t.categoryId)) +
+    select('accountId', tr ? 'Conta de origem' : 'Conta', accounts, t.accountId) +
+    (tr ? select('toAccountId', 'Conta de destino', accounts, t.toAccountId || accounts.find(a => a[0] !== (t.accountId || accounts[0][0]))?.[0]) : '') +
+    field('date', 'Data', t.date || today(), 'date', 'required') + field('notes', tr ? 'Observação (opcional)' : 'Observações', t.notes),
+    v => Core.upsertTx(data, { id: t.id || Core.uid(), type, description: (v.description || '').trim(), cents: Math.round(v.cents * 100), date: v.date, notes: v.notes, accountId: v.accountId, ...(tr ? { toAccountId: v.toAccountId } : { categoryId: v.categoryId }) }));
+  txDraft = t;
+}
+let txDraft;
+function catForm(c, parentId) {
+  const parent = cat(parentId);
+  modal(c ? 'Editar categoria' : parent ? `Nova subcategoria de ${parent.name}` : 'Nova categoria',
+    field('name', 'Nome', c?.name, 'text', 'required') + (c || parent ? '' : select('type', 'Tipo', [['expense', 'Despesa'], ['income', 'Receita']])),
+    v => {
+      const name = v.name.trim(); if (!name) throw new Error('Informe o nome.');
+      if (c) c.name = name;
+      else data.categories.push({ id: Core.uid(), name, parentId: parent?.id || null, type: parent?.type || v.type, icon: parent?.icon || (v.type === 'income' ? '💰' : '📌') });
+    });
+}
+const actions = {
+  new: () => txForm({ type: 'expense' }),
+  type: type => { const v = Object.fromEntries(new FormData($('form'))); txForm({ ...txDraft, ...v, cents: Math.round(v.cents * 100), type }); },
+  editTx: id => txForm(data.transactions.find(t => t.id === id)),
+  delTx: id => { if (confirm('Excluir esta movimentação?')) { data.transactions = data.transactions.filter(t => t.id !== id); commit(); } },
+  newAccount: () => modal('Nova conta', field('name', 'Nome', '', 'text', 'required') + field('opening', 'Saldo inicial (R$)', '0', 'number', 'step="0.01" required'),
+    v => { if (!v.name.trim()) throw new Error('Informe o nome.'); data.accounts.push({ id: Core.uid(), name: v.name.trim(), opening: Math.round(v.opening * 100) }); }),
+  newCat: () => catForm(), addSub: id => catForm(null, id), editCat: id => catForm(cat(id)),
+  delCat: id => { if (confirm('Excluir esta categoria?')) try { Core.removeCategory(data, id); commit(); } catch (e) { alert(e.message); } },
+  view: v => {
+    for (const s of document.querySelectorAll('section')) s.hidden = s.id !== v;
+    document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.id === v));
+    $('month').hidden = v === 'reports';
+    $('title').textContent = document.querySelector(`.nav [data-id="${v}"]`).dataset.title;
+  },
+  close,
+  backup: () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = `meu-financeiro-backup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
+  import: () => $('file').click()
+};
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) actions[el.dataset.act]?.(el.dataset.id, el); });
+$('form').onsubmit = e => {
+  e.preventDefault();
+  try { onSave(Object.fromEntries(new FormData(e.target))); close(); commit(); } catch (x) { alert(x.message); }
+};
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const d = Core.parseBackup(await f.text()); if (confirm('Substituir os dados atuais pelo backup?')) { data = d; commit(); alert('Backup restaurado.'); } }
+  catch (x) { alert(x.message); }
+  e.target.value = '';
+};
+$('month').value = today().slice(0, 7);
+$('month').onchange = render;
+$('search').oninput = $('filter').onchange = render;
+render();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script><script>
+// Aba Relatórios: tudo é calculado a partir de data; nada é gravado.
+const opened = new Set();
+let daily = true, barSel = null, pointSel = null;
+function period() {
+  const p = $('period').value;
+  if (p === 'custom') return [$('from').value, $('to').value];
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+  const day = (mm, d) => new Date(y, mm, d).toLocaleDateString('sv-SE');
+  if (p === 'year') return [day(0, 1), day(11, 31)];
+  if (p === 'prev') return [day(m - 1, 1), day(m, 0)];
+  return [day(m - +p, 1), day(m + 1, 0)];
+}
+const color = id => `hsl(${(150 + 137.5 * data.categories.filter(c => !c.parentId).findIndex(c => c.id === id)) % 360} 52% 45%)`;
+const short = (s, day) => day ? s.slice(8) + '/' + s.slice(5, 7) : s.slice(5, 7) + '/' + s.slice(2, 4);
+const panel = (title, html) => `<div class="panel block"><h2>${title}</h2>${html}</div>`;
+
+function line(key, label, g, share, fill, count) {
+  const on = opened.has(key);
+  return `<button type="button" class="link barrow" data-act="toggle" data-id="${key}" aria-expanded="${on}"><div><span>${on ? '▾' : '▸'} <em class="dot" style="background:${fill}"></em>${esc(label)}${count ? ` (${g.txs.length} lanç.)` : ''}</span><b>${money(g.cents)} (${pct(share)})</b></div><div class="bar"><i style="width:${share}%;background:${fill}"></i></div></button>`;
+}
+const entries = list => `<div class="child">${list.map(t => `<button type="button" class="link entry" data-act="editTx" data-id="${t.id}"><span>${brDate(t.date)} · ${esc(t.description)}<small>${esc(acc(t.accountId))}</small></span><b>${money(t.cents)}</b></button>`).join('')}</div>`;
+
+function donut(txs, type) {
+  const groups = Core.tree(data, txs, type), total = groups.reduce((s, g) => s + g.cents, 0);
+  const title = type === 'income' ? 'Receitas por categoria' : 'Despesas por categoria';
+  if (!total) return panel(title, empty('Nada registrado neste período.'));
+  let at = 0;
+  const slices = groups.map(g => {
+    const share = g.cents / total * 100, offset = -at; at += share;
+    return `<circle data-act="toggle" data-id="${type}:${g.id}" cx="21" cy="21" r="15.9" pathLength="100" fill="none" stroke="${color(g.id)}" stroke-width="7" stroke-dasharray="${share} ${100 - share}" stroke-dashoffset="${offset}" transform="rotate(-90 21 21)"><title>${esc(g.name)}</title></circle>`;
+  }).join('');
+  const list = groups.map(g => {
+    const key = `${type}:${g.id}`, fill = color(g.id);
+    let body = '';
+    if (opened.has(key)) body = !g.subs ? entries(g.txs) : `<div class="child">${g.subs.map(s => line(`${key}:${s.id}`, s.name, s, s.cents / g.cents * 100, fill, true) + (opened.has(`${key}:${s.id}`) ? entries(s.txs) : '')).join('')}</div>`;
+    return line(key, g.name, g, g.cents / total * 100, fill) + body;
+  }).join('');
+  return panel(title, `<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="${title}">${slices}<text x="21" y="22">${money(total)}</text></svg>${list}`);
+}
+function bars(from, to) {
+  const single = from.slice(0, 7) === to.slice(0, 7), day = single && daily;
+  const rows = Core.buckets(from, to, day).map(b => {
+    const sum = type => data.transactions.reduce((s, t) => t.type === type && t.date >= b.start && t.date <= b.end ? s + t.cents : s, 0);
+    return { ...b, inc: sum('income'), out: sum('expense') };
+  });
+  const max = Math.max(1, ...rows.map(r => Math.max(r.inc, r.out))), sel = rows.find(r => r.start === barSel);
+  const toggle = single ? `<button type="button" class="secondary mini" data-act="daily">${day ? 'Ver total do mês' : 'Ver por dia'}</button>` : '';
+  return panel('Receitas e despesas', `<p><em class="dot in"></em>Receitas <em class="dot out"></em>Despesas ${toggle}</p><div class="cols">${rows.map(r =>
+    `<button type="button" data-act="bar" data-id="${r.start}" aria-label="${short(r.start, day)}"><span><i class="in" style="height:${r.inc / max * 100}%"></i><i class="out" style="height:${r.out / max * 100}%"></i></span><small>${day ? r.start.slice(8) : short(r.start)}</small></button>`).join('')}</div><p class="tip">${sel ? `${short(sel.start, day)}: receitas ${money(sel.inc)}, despesas ${money(sel.out)}` : 'Toque em uma barra para ver os valores.'}</p>`);
+}
+function balance(from, to) {
+  const day = (new Date(to) - new Date(from)) / 864e5 <= 62;
+  const before = new Date(new Date(from) - 864e5).toISOString().slice(0, 10);
+  const pts = [{ label: 'Antes do período', v: Core.totalAt(data, before) },
+    ...Core.buckets(from, to, day).map(b => ({ label: brDate(b.end), v: Core.totalAt(data, b.end) }))];
+  const min = Math.min(...pts.map(p => p.v)), span = Math.max(...pts.map(p => p.v)) - min;
+  const step = 290 / (pts.length - 1), x = i => 5 + i * step, y = p => span ? 105 - (p.v - min) / span * 100 : 55;
+  const sel = pts[pointSel] || pts[pts.length - 1];
+  return panel('Saldo acumulado das contas', `<svg class="linechart" viewBox="0 0 300 110" role="img" aria-label="Evolução do saldo"><polyline points="${pts.map((p, i) => x(i) + ',' + y(p)).join(' ')}"/>${pts.map((p, i) =>
+    `<circle cx="${x(i)}" cy="${y(p)}" r="${p === sel ? 4 : 1.8}"/><rect data-act="point" data-id="${i}" x="${x(i) - step / 2}" y="0" width="${step}" height="110"/>`).join('')}</svg><p class="tip">${sel.label}: <b>${money(sel.v)}</b></p><p class="sub">Início: ${money(pts[0].v)}. Toque no gráfico para ver cada ponto.</p>`);
+}
+function renderReports() {
+  const [from, to] = period();
+  $('custom').hidden = $('period').value !== 'custom';
+  const valid = from && to && from <= to && from >= '1970' && to <= '2100' && (new Date(to) - new Date(from)) / 864e5 <= 3660;
+  if (!valid) { $('report').innerHTML = empty('Informe a data inicial e a final (início antes do fim, no máximo 10 anos).'); return; }
+  const txs = data.transactions.filter(t => t.date >= from && t.date <= to);
+  const sum = type => txs.reduce((s, t) => t.type === type ? s + t.cents : s, 0), inc = sum('income'), out = sum('expense');
+  const card = (label, v, cls = '') => `<div class="card"><small>${label}</small><div class="amount ${cls}">${money(v)}</div></div>`;
+  $('report').innerHTML = `<p class="sub">${brDate(from)} a ${brDate(to)}</p><div class="cards">${card('Total de receitas', inc, 'green')}${card('Total de despesas', out, 'red')}${card('Resultado do período', inc - out, inc < out ? 'red' : 'green')}${card('Saldo das contas no fim do período', Core.totalAt(data, to))}</div>
+  ${inc || out ? '' : empty('Não há receitas nem despesas neste período.')}<div class="two">${donut(txs, 'expense')}${donut(txs, 'income')}</div>${bars(from, to)}${balance(from, to)}`;
+}
+Object.assign(actions, {
+  toggle: key => { opened.has(key) ? opened.delete(key) : opened.add(key); renderReports(); },
+  daily: () => { daily = !daily; barSel = null; renderReports(); },
+  bar: id => { barSel = id; renderReports(); },
+  point: i => { pointSel = +i; renderReports(); }
+});
+$('period').onchange = $('from').onchange = $('to').onchange = () => {
+  if ($('period').value === 'custom' && !$('from').value) { [$('from').value, $('to').value] = [today().slice(0, 8) + '01', today()]; }
+  barSel = pointSel = null; renderReports();
+};
+renderReports();
+</script>
+</body></html>

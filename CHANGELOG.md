@@ -1,0 +1,16 @@
+# 2.2
+- Nova aba Relatórios: período, indicadores, roscas com detalhamento em três níveis, barras mensais/diárias e saldo acumulado.
+- Visão geral simplificada, com resumo de despesas.
+- Cache offline atualizado; dados e backups sem mudança de estrutura.
+
+# 2.0.1
+- CSS e JavaScript incorporados ao index.html para abrir sem arquivos externos.
+- Fontes movidos para src/, com build.py; cache offline atualizado.
+
+# 2.0
+- Transferências entre contas, com edição e exclusão.
+- Categorias e subcategorias com identificadores próprios; renomear não afeta lançamentos.
+- Gráficos de receitas e despesas com detalhamento e percentuais.
+- Edição de lançamentos; formulários no lugar das caixas de pergunta; cartão de saldo total.
+- Valores em centavos, data local correta, backup versão 2 validado.
+- Código separado em arquivos; cache offline renovado.
