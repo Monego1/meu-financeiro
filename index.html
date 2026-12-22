@@ -110,6 +110,9 @@ button:disabled{cursor:not-allowed;opacity:.65}
 .syncbar .error{color:var(--red)}
 .syncbar button{flex-shrink:0;background:white}
 @media(max-width:470px){.syncbar{flex-wrap:wrap}.syncbar button{width:100%}}
+.sync-labels{display:grid;gap:3px;min-width:0}
+.sync-labels small{font-size:12px;font-weight:400;color:#52665d}
+#draftStatus{font-size:13px;color:#795b23;background:#fff7e6;border:1px solid #f0deba;border-radius:8px;padding:10px;line-height:1.4}
 </style><title>Meu Financeiro</title></head>
 <body>
 <div id="loginScreen" class="login-screen">
@@ -124,14 +127,14 @@ button:disabled{cursor:not-allowed;opacity:.65}
     </form>
     <p id="loginStatus" class="login-status" role="status" aria-live="polite">Verificando sua sessão…</p>
     <button type="button" id="authRetry" class="secondary login-submit" hidden>Tentar novamente</button>
-    <p class="login-footer">Meu Financeiro 3.2</p>
+    <p class="login-footer">Meu Financeiro 3.3</p>
   </div>
 </div>
 <div class="app" id="financeApp" hidden inert>
 <aside class="side"><div class="brand">meu<span>financeiro</span></div><nav class="nav"><button data-act="view" data-id="home" data-title="Visão geral" class=active>◫ Visão geral</button><button data-act="view" data-id="transactions" data-title="Lançamentos">⇄ Lançamentos</button><button data-act="view" data-id="accounts" data-title="Contas">▣ Contas</button><button data-act="view" data-id="categories" data-title="Categorias">☷ Categorias</button><button data-act="view" data-id="reports" data-title="Relatórios">◔ Relatórios</button></nav><div class="session-info"><small id="userEmail"></small><button type="button" id="logout" class="secondary">Sair</button></div></aside>
 <main>
 <header class="top"><h1 id="title">Visão geral</h1><input id="month" class="month" type="month" aria-label="Mês"></header>
-<div class="syncbar"><span id="syncStatus" role="status" aria-live="polite">Conectando à nuvem…</span><button id="cloudRefresh" type="button" class="secondary">Atualizar dados</button></div>
+<div class="syncbar"><div class="sync-labels"><span id="syncStatus" role="status" aria-live="polite">Conectando à nuvem…</span><small id="syncMode">Conectando…</small></div><button id="cloudRefresh" type="button" class="secondary">Atualizar dados</button></div>
 <section id="home">
 <div class="cards"><div class="card"><small>Saldo total das contas</small><div class="amount " id="total"></div></div><div class="card"><small>Receitas do mês</small><div class="amount green" id="income"></div></div><div class="card"><small>Despesas do mês</small><div class="amount red" id="expense"></div></div><div class="card"><small>Resultado do mês</small><div class="amount " id="balance"></div></div></div>
 <p><button class="primary" data-act="new">+ Novo lançamento</button></p>
@@ -143,9 +146,9 @@ button:disabled{cursor:not-allowed;opacity:.65}
 <section id="transactions" hidden><div class="panel"><div class="head"><h2>Histórico</h2><button class="primary" data-act="new">+ Novo lançamento</button></div><div class="toolbar"><input id="search" placeholder="Buscar descrição"><select id="filter"><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option><option value="transfer">Transferências</option></select></div><div id="all"></div></div></section>
 <section id="accounts" hidden><div class="panel"><div class="head"><h2>Minhas contas</h2><button class="primary" data-act="newAccount">+ Nova conta</button></div><div id="accountList"></div></div></section>
 <section id="categories" hidden><div class="panel"><div class="head"><h2>Categorias</h2><button class="primary" data-act="newCat">+ Nova categoria</button></div><div id="categoryList"></div></div></section>
-<footer>Meu Financeiro 3.2 · Lançamentos no Supabase · Atualize para consultar alterações de outro dispositivo.</footer>
+<footer>Meu Financeiro 3.3 · Lançamentos na nuvem · Sincronização automática.</footer>
 </main></div>
-<div class="modalback" id="back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle"></h2><form id="form"><div id="fields"></div><div class="actions"><button type="button" class="secondary" data-act="close">Cancelar</button><button class="primary">Salvar</button></div></form></div></div>
+<div class="modalback" id="back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 id="mtitle"></h2><form id="form"><div id="fields"></div><p id="draftStatus" role="status" hidden></p><div class="actions"><button type="button" class="secondary" data-act="close">Cancelar</button><button class="primary">Salvar</button></div></form></div></div>
 <script>
 /*
 MIT License
@@ -315,6 +318,15 @@ const FinanceCloud = (() => {
     if (error) throw rpcError(error);
     return parse(data);
   }
+  async function revision(context) {
+    const {data,error}=await context.client.from('workspaces').select('revision')
+      .eq('id',context.workspaceId).maybeSingle();
+    if (error) throw rpcError(error);
+    if (data?.revision == null || !Number.isSafeInteger(Number(data.revision)) || Number(data.revision)<0) {
+      throw message('Não foi possível consultar a revisão do espaço.');
+    }
+    return Number(data.revision);
+  }
   async function save(context, revision, data) {
     let payload;
     try { payload = Core.parseBackup(JSON.stringify(data)); }
@@ -352,7 +364,94 @@ const FinanceCloud = (() => {
     if (!snapshot.data.accounts.length) throw message('O espaço financeiro está sem contas. Revise a configuração.');
     return {context,snapshot};
   }
-  return {open,load,save};
+  return {open,load,save,revision};
+})();
+
+</script><script>
+// A notificação Realtime contém a revisão, não os lançamentos.
+// O RPC finance_load continua a ser a fonte de verdade autorizada.
+const FinanceAutoSync = (() => {
+  const FALLBACK_MS=10000, WATCHDOG_MS=30000;
+  let current=null;
+  const isActive=s=>current===s;
+  const visible=()=>document.visibilityState!=='hidden';
+  function mode(s,text) {
+    if (isActive(s)) s.onMode(text);
+  }
+  function report(s,revision) {
+    if (isActive(s) && revision!=null && Number.isSafeInteger(Number(revision)) && Number(revision)>=0) {
+      s.onRevision(Number(revision));
+    }
+  }
+  async function check(s,force=false) {
+    if (!isActive(s) || s.checking || !visible() || !navigator.onLine) return;
+    const interval=s.connected?WATCHDOG_MS:FALLBACK_MS;
+    if (!force && Date.now()-s.lastCheck<interval) return;
+    s.checking=true;
+    s.lastCheck=Date.now();
+    try {
+      const revision=await FinanceCloud.revision(s.context);
+      if (!isActive(s)) return;
+      mode(s,s.connected?'Tempo real conectado':'Verificação automática ativa');
+      report(s,revision);
+    } catch {
+      if (isActive(s)) mode(s,'Verificação automática indisponível');
+    } finally { s.checking=false; }
+  }
+  function stop() {
+    if (!current) return;
+    const s=current;
+    current=null;
+    clearInterval(s.timer);
+    if (s.channel) {
+      // A remoção do canal ocorre também em troca de conta/logout.
+      try { Promise.resolve(s.context.client.removeChannel(s.channel)).catch(()=>{}); } catch {}
+    }
+  }
+  function start(context,handlers) {
+    stop();
+    const s={context,onMode:handlers.onMode,onRevision:handlers.onRevision,
+      checking:false,lastCheck:0,connected:false,channel:null,timer:null};
+    current=s;
+    mode(s,navigator.onLine?'Conectando ao Realtime…':'Sem conexão');
+    // O canal é limitado ao workspace e a política SELECT continua protegendo a linha.
+    // Um nome único impede reutilização de um canal em uma mudança rápida de sessão.
+    try {
+      const name='finance-'+context.workspaceId+'-'+Math.random().toString(36).slice(2);
+      s.channel=context.client.channel(name)
+        .on('postgres_changes',{
+          event:'UPDATE',schema:'public',table:'workspaces',filter:'id=eq.'+context.workspaceId
+        },payload=>{
+          if (!isActive(s) || payload.new?.id!==context.workspaceId) return;
+          report(s,payload.new.revision);
+        })
+        .subscribe(status=>{
+          if (!isActive(s)) return;
+          s.connected=status==='SUBSCRIBED';
+          if (s.connected) {
+            mode(s,'Tempo real conectado');
+            // Captura mudanças ocorridas entre a primeira leitura e a assinatura.
+            void check(s,true);
+          } else {
+            mode(s,navigator.onLine?'Verificação automática ativa':'Sem conexão');
+            void check(s,true);
+          }
+        });
+    } catch {
+      mode(s,'Verificação automática ativa');
+    }
+    // Rede de segurança caso o WebSocket falhe ou um evento seja perdido.
+    s.timer=setInterval(()=>void check(s),FALLBACK_MS);
+    void check(s,true);
+  }
+  function resume() {
+    if (current) void check(current,true);
+  }
+  window.addEventListener('online',resume);
+  window.addEventListener('offline',()=>{if(current)mode(current,'Sem conexão');});
+  window.addEventListener('focus',resume);
+  document.addEventListener('visibilitychange',()=>{if(visible())resume();});
+  return {start,stop,resume};
 })();
 
 </script><script>
@@ -360,6 +459,7 @@ const FinanceCloud = (() => {
 const $ = id => document.getElementById(id);
 let cloudContext = null, cloudRevision = null, confirmedData = null;
 let cloudReady = false, cloudBusy = false, localGeneration = 0;
+let remoteRevision = -1, refreshTimer = null, refreshRetryAt = 0;
 const money = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const today = () => new Date().toLocaleDateString('sv-SE'); // data local AAAA-MM-DD
@@ -372,22 +472,53 @@ function syncStatus(text, error = false) {
   $('syncStatus').textContent = text;
   $('syncStatus').classList.toggle('error',error);
 }
+function modalOpen() { return $('back').classList.contains('show'); }
+function draftStatus(text) {
+  $('draftStatus').textContent = text;
+  $('draftStatus').hidden = !text;
+}
+function pendingRefresh() {
+  if (!cloudContext || cloudBusy || document.visibilityState==='hidden' || !navigator.onLine) return;
+  if (cloudReady && remoteRevision <= cloudRevision) return;
+  if (modalOpen()) {
+    if (cloudReady) draftStatus('Há alterações na nuvem. Seu formulário será mantido. Ao cancelar, o painel será atualizado.');
+    return;
+  }
+  // Agrupa notificações próximas, evitando múltiplas leituras para a mesma gravação.
+  if (refreshTimer !== null) return;
+  const generation=localGeneration;
+  refreshTimer=setTimeout(()=>{
+    refreshTimer=null;
+    if (generation!==localGeneration || !cloudContext || cloudBusy || modalOpen()
+      || document.visibilityState==='hidden' || !navigator.onLine || Date.now()<refreshRetryAt) return;
+    if (!cloudReady || remoteRevision>cloudRevision) void refreshCloud();
+  },Math.max(120,refreshRetryAt-Date.now()));
+}
+function queueRevision(revision) {
+  if (!cloudContext) return;
+  remoteRevision=Math.max(remoteRevision,revision);
+  pendingRefresh();
+}
 function setCloudBusy(value) {
   cloudBusy = value;
   $('financeApp').inert = value || $('financeApp').hidden;
   $('financeApp').setAttribute('aria-busy',String(value));
   $('cloudRefresh').disabled = value;
+  $('form').inert=value;
+  if (!value) pendingRefresh();
 }
 function applySnapshot(snapshot) {
   cloudRevision = snapshot.revision;
   confirmedData = clone(snapshot.data);
   data = clone(snapshot.data);
   cloudReady = true;
+  refreshRetryAt=0;
   render();
   syncStatus('Dados atualizados na nuvem');
 }
 function activateCloudData(context,snapshot) {
   ++localGeneration;
+  remoteRevision=-1; refreshRetryAt=0;
   cloudContext = context;
   cloudBusy = false;
   $('cloudRefresh').disabled = false;
@@ -400,10 +531,19 @@ function activateCloudData(context,snapshot) {
   resetReportState();
   actions.view('home');
   applySnapshot(snapshot);
+  FinanceAutoSync.start(context,{
+    onRevision:queueRevision,
+    onMode:text=>{$('syncMode').textContent=text;}
+  });
 }
 
 function deactivateLocalData() {
   ++localGeneration;
+  FinanceAutoSync.stop();
+  if (refreshTimer!==null) clearTimeout(refreshTimer);
+  refreshTimer=null; remoteRevision=-1; refreshRetryAt=0;
+  $('syncMode').textContent='Conectando…';
+  $('form').inert=false;
   cloudContext = null;
   cloudRevision = null;
   confirmedData = null;
@@ -464,8 +604,8 @@ function writable() {
   return true;
 }
 async function commit() {
-  if (!cloudContext || !data || cloudBusy) return;
-  if (!writable()) { data = clone(confirmedData); render(); return; }
+  if (!cloudContext || !data || cloudBusy) return false;
+  if (!writable()) { data = clone(confirmedData); render(); return false; }
   const generation = localGeneration, context = cloudContext;
   const payload = clone(data), revision = cloudRevision;
   setCloudBusy(true);
@@ -474,13 +614,16 @@ async function commit() {
     const next = await FinanceCloud.save(context,revision,payload);
     if (generation !== localGeneration) return;
     applySnapshot({revision:next,data:payload});
+    return true;
   } catch(error) {
     if (generation !== localGeneration) return;
     data = clone(confirmedData);
     cloudReady = false;
+    refreshRetryAt=Date.now()+1000;
     render();
     syncStatus(error.financeMessage || 'Gravação não confirmada. Atualize os dados antes de continuar.',true);
     alert(error.financeMessage || 'Não foi possível confirmar a gravação. Atualize os dados antes de tentar novamente.');
+    return false;
   } finally {
     if (generation === localGeneration) setCloudBusy(false);
   }
@@ -497,6 +640,7 @@ async function refreshCloud() {
   } catch(error) {
     if (generation !== localGeneration) return;
     cloudReady = false;
+    refreshRetryAt=Date.now()+10000;
     syncStatus('Não foi possível atualizar. Os valores exibidos são da última consulta confirmada.',true);
   } finally {
     if (generation === localGeneration) setCloudBusy(false);
@@ -510,9 +654,10 @@ const field = (name, label, value = '', type = 'text', attr = '') => `<div class
 const select = (name, label, list, value) => `<div class="field"><label for="${name}">${label}</label><select id="${name}" name="${name}">${list.map(([v, l]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
 function modal(title, html, save) {
   $('mtitle').textContent = title; $('fields').innerHTML = html; onSave = save; $('back').classList.add('show');
+  draftStatus(remoteRevision>cloudRevision?'Há alterações na nuvem. Seu formulário será mantido.':'');
   $('fields').querySelector('input,select').focus();
 }
-const close = () => $('back').classList.remove('show');
+const close = () => { $('back').classList.remove('show'); draftStatus(''); pendingRefresh(); };
 function txForm(t) {
   const type = t.type, tr = type === 'transfer';
   const accounts = data.accounts.map(a => [a.id, a.name]);
@@ -567,10 +712,17 @@ document.addEventListener('click', e => {
   if (mutations.has(el.dataset.act) && !writable()) return;
   actions[el.dataset.act]?.(el.dataset.id, el);
 });
-$('form').onsubmit = e => {
+$('form').onsubmit = async e => {
   e.preventDefault();
   if (!onSave || !writable()) return;
-  try { onSave(Object.fromEntries(new FormData(e.target))); close(); commit(); } catch (x) { alert(x.message); }
+  const generation=localGeneration;
+  try {
+    onSave(Object.fromEntries(new FormData(e.target)));
+    const success=await commit();
+    if (generation!==localGeneration) return;
+    if(success) close();
+    else if(!cloudReady) draftStatus('Gravação não confirmada. Seus campos foram mantidos. Confira os valores, cancele e atualize os dados antes de refazer a alteração.');
+  } catch (x) { alert(x.message); }
 };
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f || !writable()) { e.target.value = ''; return; }
@@ -671,7 +823,7 @@ $('period').onchange = $('from').onchange = $('to').onchange = () => {
 };
 
 </script><script>
-// Autenticação e dados financeiros na nuvem (versão 3.2).
+// Autenticação e dados financeiros na nuvem (versão 3.3).
 // A chave publishable é pública. Nunca usar service_role/secret aqui.
 (function () {
   'use strict';

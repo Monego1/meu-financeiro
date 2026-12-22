@@ -32,3 +32,12 @@
 - Sem importação automática dos dados locais antigos.
 - Migração SQL e testes PostgreSQL local/navegador simulado.
 - Cache PWA mf-v3.2; sincronia manual e conexão necessária nesta fase.
+
+## 3.3 — Sincronização automática
+- Notificações de revisão pelo Supabase Realtime, filtradas por workspace.
+- Recarga automática autorizada, sem expor os lançamentos na publicação.
+- Consulta periódica de revisão como fallback e reconciliação ao ganhar foco.
+- Status de conexão e botão de atualização mantido.
+- Formulários preservados em atualizações remotas e falhas de gravação.
+- Migração idempotente da publicação Realtime e testes com WebSocket simulado.
+- Cache PWA mf-v3.3; nenhum dado remoto precisa ser migrado.

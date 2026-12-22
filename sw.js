@@ -1,4 +1,4 @@
-const C = 'mf-v3.2', F = ['./', './index.html', './manifest.json', './icon.svg'];
+const C = 'mf-v3.3', F = ['./', './index.html', './manifest.json', './icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mf-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 // Rede primeiro (evita versões antigas), cache quando estiver offline.
